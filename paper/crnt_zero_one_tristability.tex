@@ -30,9 +30,9 @@
 \newcommand{\Jac}{\operatorname{Jac}}
 \newcommand{\Vol}{\operatorname{Vol}}
 
-\title[BKK-Tight Tristability in Minimal Zero-One Reaction Networks]{%
-  BKK-Tight Tristability and Four-State Dynamics in\\
-  Minimal Quadratic Zero-One Reaction Networks}
+\title[BKK-Tight Tristability in $(3,8,3)$ and Minimal Four-State $(3,7,3)$ Networks]{%
+  BKK-Tight Tristability in a $(3,8,3)$ Network and Minimal Four-State\\
+  Dynamics in $(3,7,3)$ Quadratic Zero-One Reaction Networks}
 
 \author{Ivan Besevic}
 \address{ESIEE-IT, France}
@@ -75,25 +75,28 @@ radical-free rational univariate reductions:
     $(3,6,3)$ ceiling of $3$ with a single additional reaction (Theorem~\ref{thm:373}).
   \item By convex geometry of the Newton polytope we prove that no $(3,7,3)$ network with
     a repeated reactant complex can exceed $4$ isolated complex steady states
-    (Proposition~\ref{prop:bkk7}), and we give a short exact Descartes obstruction explaining
-    why deleting the repeated-reactant reaction in our $(3,8,3)$ network collapses its
-    capacity to at most $3$ positive steady states (Proposition~\ref{prop:obstruction}).
+    (Proposition~\ref{prop:bkk7}), and we give a short exact algebraic obstruction
+    (using an elementary Vieta lemma rather than Descartes' rule of signs) proving that
+    deleting the repeated-reactant reaction in our $(3,8,3)$ network collapses its
+    capacity to at most $3$ positive steady states for all positive rate constants
+    (Proposition~\ref{prop:obstruction}).
     Based on an exhaustive multi-core scan of all $96{,}004$ canonical $(3,7,3)$ networks
     with seven distinct reactants, we conjecture that $m=8$ is the exact minimum reaction
     count for five positive steady states and tristability in three-species quadratic
     zero-one networks.
 \end{enumerate}
-The constructive core of every main result---the $3 \times 3$ Routh--Hurwitz and
-instability criteria, stoichiometric rank $3$, existence of all $5$ (resp.\ $4$)
-ordered pairwise-distinct nondegenerate positive steady states with their exact
-exponential stability and instability types, and the sign impossibility in
-Proposition~\ref{prop:obstruction}---is formally machine-checked from first principles in
-Lean~4.36.0 using only the three standard axioms (\texttt{propext},
-\texttt{Classical.choice}, \texttt{Quot.sound}); completeness of the root counts follows
-from $\deg P = 5$ and $\deg P_7 = 4$, while Proposition~\ref{prop:bkk7} (BKK mixed volume)
-and Descartes' rule of signs are standard paper arguments. All steady states are
-independently cross-certified without homotopy continuation via
-\texttt{pandsysroots}/\texttt{pandroots} and to $250$ decimal places in \texttt{mpmath}.
+The $3 \times 3$ Routh--Hurwitz and instability criteria (Lemma~\ref{lem:rh}), the
+constructive core of Theorems~\ref{thm:383} and~\ref{thm:373} (stoichiometric rank $3$
+and existence of all $5$, resp.\ $4$, strictly ordered nondegenerate positive steady
+states with their exact exponential stability and instability types), and the complete
+all-parameter mass-action ODE obstruction of Proposition~\ref{prop:obstruction} are
+formally machine-checked from first principles in Lean~4.36.0 using only the three
+standard axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound});
+upper-bound completeness for $G_8$ and $G_7$ follows from $\deg P = 5$ and
+$\deg P_7 = 4$, while Proposition~\ref{prop:bkk7} (BKK mixed volume) is a standard paper
+argument. All steady states are independently cross-certified without homotopy
+continuation via \texttt{pandsysroots}/\texttt{pandroots} and to $250$ decimal places in
+\texttt{mpmath}.
 \end{abstract}
 
 \maketitle
@@ -140,20 +143,26 @@ of $(3,6,3)$ quadratic zero-one networks:
 
 For related small bimolecular networks with non-unit stoichiometry (allowing complexes
 such as $2X$), Peng \cite{Peng2026} recently classified two-species bistability with
-inflows and linear removal. For zero-one networks, however, Tang and Zhang's
-August 2026 theorem immediately raises two sharp open questions:
+inflows and linear removal. To the best of our knowledge, none of these prior studies of
+small zero-one networks \cite{JiaoTangZeng2025,JiaoTang2026,TangZhang2026} or small
+bimolecular networks \cite{Peng2026} exhibits a three-species quadratic zero-one network
+with $4$ or $5$ positive steady states. In light of Tang and Zhang's August 2026
+classification of $(3,6,3)$ networks (which asks why $(3,6,3)$ caps at $3$ below the BKK
+bound of $5$), two natural follow-up questions arise:
 \begin{enumerate}
   \item[(Q1)] Does adding a single reaction---passing from $(3,6,3)$ to $(3,7,3)$---already
-    break the upper bound of $3$ positive steady states?
+    break the upper bound of $3$ positive steady states (making $m=7$ the sharp minimum
+    for four-state dynamics)?
   \item[(Q2)] Is the theoretical BKK ceiling of $5$ positive steady states (and hence
     \emph{tristability}, with $3$ exponentially stable steady states) attainable by a
     quadratic zero-one network in $(3,m,3)$, and for what minimal reaction count $m$?
 \end{enumerate}
 
-The present paper resolves (Q1) at $m=7$ (Theorem~\ref{thm:373}) and resolves (Q2) at
-$m=8$ (Theorem~\ref{thm:383}), while establishing a convex-geometric BKK barrier for
+The present paper answers (Q1) affirmatively at the minimal count $m=7$
+(Theorem~\ref{thm:373}) and answers the realizability part of (Q2) affirmatively at $m=8$
+(Theorem~\ref{thm:383}), while establishing a convex-geometric BKK barrier for
 repeated-reactant $(3,7,3)$ networks (Proposition~\ref{prop:bkk7}) and an exact
-Descartes obstruction for the $7$-reaction subnetwork of our tristable witness
+end-to-end algebraic obstruction for the $7$-reaction subnetwork of our tristable witness
 (Proposition~\ref{prop:obstruction}). Both witness networks feature small exact integer
 rate constants and admit radical-free rational univariate reductions, allowing completely
 algebraic, zero-\texttt{sorry} formal proofs in Lean~4.36.0.
@@ -393,32 +402,51 @@ $X_1 + X_2 \to X_2 + X_3$ and leaves a $7$-distinct-reactant $(3,7,3)$ subnetwor
 elimination polynomial still has degree $5$. Remarkably, an elementary algebraic
 obstruction prevents this $7$-reaction subnetwork from ever achieving $5$ positive roots:
 
-\begin{proposition}[Exact Descartes obstruction on the $\kappa_6 = 0$ subnetwork]\label{prop:obstruction}
+\begin{proposition}[Exact all-parameter algebraic obstruction on the $\kappa_6 = 0$ subnetwork]\label{prop:obstruction}
 For general positive rate constants $\kappa = (k_1, \dots, k_8) \in \R_{>0}^8$ of $G_8$,
-setting $k_6 = 0$ produces the quintic elimination polynomial
-$P_{k_6=0}(x_2) = \sum_{j=0}^5 c_j x_2^j$ with $c_5 = k_3 k_5^2 k_8^2 > 0$,
-$c_0 = -k_1^2 k_2 k_4 k_7 < 0$, and
+setting $k_6 = 0$ yields the $7$-reaction subnetwork
+$G_8 \setminus \{X_1 + X_2 \to X_2 + X_3\}$, whose every positive steady state
+$x \in \R_{>0}^3$ has $(x_1, x_3)$ uniquely determined by $x_2$ and satisfies the
+quintic elimination equation $P_{k_6=0}(x_2) = \sum_{j=0}^5 c_j x_2^j = 0$ with
+$c_5 = k_3 k_5^2 k_8^2 > 0$, $c_0 = -k_1^2 k_2 k_4 k_7 < 0$, and
 \[
   c_4 = k_3 k_5 k_8 (k_3 k_7 - 2 k_4 k_5),
   \qquad
   c_2 = -k_1 (k_2 k_3 k_7 k_8 - 2 k_2 k_4 k_5 k_8 - k_3 k_4 k_5 k_7).
 \]
 For all strictly positive $(k_1, k_2, k_3, k_4, k_5, k_7, k_8) \in \R_{>0}^7$, it is
-impossible to have both $c_4 < 0$ and $c_2 < 0$. Consequently, $P_{k_6=0}$ has at most $3$
-sign changes in its coefficients, and by Descartes' rule of signs the $7$-reaction
-subnetwork $G_8 \setminus \{X_1 + X_2 \to X_2 + X_3\}$ admits at most $3$ positive
-steady states for all positive rate constants.
+impossible to have both $c_4 < 0$ and $c_2 < 0$. Consequently, the $7$-reaction
+subnetwork $G_8 \setminus \{X_1 + X_2 \to X_2 + X_3\}$ admits at most $3$
+pairwise-distinct positive steady states for all positive rate constants.
 \end{proposition}
 
 \begin{proof}
-Suppose $c_4 < 0$ and $c_2 < 0$. Since $k_3 k_5 k_8 > 0$, $c_4 < 0$ implies
-$k_3 k_7 - 2 k_4 k_5 < 0$. Since $k_1 > 0$, $c_2 < 0$ implies
+At $k_6 = 0$, eliminating $x_1$ between $f_1 = 0$ and $f_2 = 0$ gives
+$x_2 D(x_2) x_3 = k_3 k_5 x_2^2 + k_1 k_5 x_2 - k_1 k_2$, where
+$D(x_2) = k_2 k_8 + k_4 k_5 - k_5 k_8 x_2$. If $D(x_2) = 0$, then
+$k_8(k_3 k_5 x_2^2 + k_1 k_5 x_2 - k_1 k_2) = k_8 k_3 k_5 x_2^2 + k_1 k_4 k_5 > 0$,
+impossible. Thus $D(x_2) \ne 0$, uniquely fixing
+$x_3 = (k_3 k_5 x_2^2 + k_1 k_5 x_2 - k_1 k_2)/(x_2 D(x_2))$ and
+$x_1 = (k_1 k_4 + k_3 k_8 x_2^2)/(x_2 D(x_2))$, and substituting into $f_3 = 0$ yields
+$-(x_2 D(x_2))^2 f_3(x) = P_{k_6=0}(x_2) = 0$.
+
+Now suppose $G_8 \setminus \{X_1 + X_2 \to X_2 + X_3\}$ admits $4$ pairwise-distinct
+positive steady states. Since $x_2$ uniquely determines $(x_1, x_3)$, their
+$x_2$-coordinates $r_1, r_2, r_3, r_4 > 0$ are $4$ pairwise-distinct positive roots of
+$P_{k_6=0}$. Set $r_5 := -c_0/(c_5 r_1 r_2 r_3 r_4) > 0$. The difference
+$P_{k_6=0}(x) - c_5 \prod_{i=1}^5 (x - r_i)$ has vanishing $x^5$ and constant terms, so
+it equals $x R(x)$ for a cubic $R$ vanishing at the four distinct positive points
+$r_1, r_2, r_3, r_4$; hence $R \equiv 0$ and $P_{k_6=0}(x) = c_5 \prod_{i=1}^5 (x - r_i)$.
+Comparing coefficients gives $c_4 = -c_5 \sum_{i=1}^5 r_i < 0$ and
+$c_2 = -c_5 \sum_{i<j<k} r_i r_j r_k < 0$.
+
+However, $c_4 < 0$ with $k_3 k_5 k_8 > 0$ implies $k_3 k_7 - 2 k_4 k_5 < 0$, while
+$c_2 < 0$ with $k_1 > 0$ implies
 \[
-  0 < k_2 k_8 (k_3 k_7 - 2 k_4 k_5) - k_3 k_4 k_5 k_7.
+  0 < k_2 k_8 (k_3 k_7 - 2 k_4 k_5) - k_3 k_4 k_5 k_7,
 \]
-However, $k_2 k_8 (k_3 k_7 - 2 k_4 k_5) < 0$ and $-k_3 k_4 k_5 k_7 < 0$, a contradiction.
-Because $c_5 > 0$ and $c_0 < 0$, having $\max(c_4, c_2) \ge 0$ restricts the sequence
-$(c_5, c_4, c_3, c_2, c_1, c_0)$ to at most $3$ sign changes.
+contradicting $k_2 k_8 (k_3 k_7 - 2 k_4 k_5) < 0$ and $-k_3 k_4 k_5 k_7 < 0$.
+(Equivalently, $P_{k_6=0}$ has at most $3$ sign changes in its coefficients.)
 \end{proof}
 
 Turning on $k_6 > 0$ adds strictly negative terms $-k_3 k_8(k_2 k_6 k_8 + 3 k_4 k_5 k_6 + k_4 k_6^2)$
@@ -550,9 +578,11 @@ completely independent verification layers:
       \item \texttt{CRNT/Tristable383.lean}: proves the constructive core of
         Theorem~\ref{thm:383} (\texttt{main\_tristable\_383}: rank $3$, positivity of
         rates, and existence of $5$ strictly ordered nondegenerate positive steady states
-        with $3$ exponentially stable and $2$ unstable) and the key sign impossibility
-        $\neg(c_4 < 0 \wedge c_2 < 0)$ of Proposition~\ref{prop:obstruction}
-        (\texttt{obstruction\_k6\_zero}).
+        with $3$ exponentially stable and $2$ unstable) and the complete end-to-end
+        all-parameter obstruction of Proposition~\ref{prop:obstruction} directly on the
+        mass-action ODEs of $G_8 \setminus \{X_1+X_2 \to X_2+X_3\}$
+        (\texttt{obstruction\_k6\_zero}, \texttt{quintic\_four\_pos\_roots\_neg\_c4\_c2},
+        and \texttt{no\_four\_pos\_steady\_states\_sub7}).
       \item \texttt{CRNT/FourStates373.lean}: proves the constructive core of
         Theorem~\ref{thm:373} (\texttt{main\_four\_states\_373}: rank $3$, positivity of
         rates, and existence of $4$ strictly ordered nondegenerate positive steady states
@@ -560,12 +590,13 @@ completely independent verification layers:
     \end{itemize}
     The entire development compiles cleanly with \texttt{lake build} with zero
     \texttt{sorry}, zero \texttt{admit}, zero \texttt{native\_decide}, and zero custom
-    axioms. Running \texttt{\#print axioms} confirms that every theorem depends solely
-    on the three standard Lean axioms \texttt{[propext, Classical.choice, Quot.sound]}.
-    Completeness of the root counts ($\le 5$ for $G_8$ and $\le 4$ for $G_7$) follows
-    from the polynomial degrees $\deg P = 5$ and $\deg P_7 = 4$ (and is independently
-    certified homotopy-free by \texttt{pandsysroots}), while Proposition~\ref{prop:bkk7}
-    (BKK mixed-volume bound) and Descartes' rule of signs remain paper arguments.
+    axioms. Running \texttt{\#print axioms} confirms that all $9$ top-level theorems
+    depend solely on the three standard Lean axioms
+    \texttt{[propext, Classical.choice, Quot.sound]}.
+    Upper-bound completeness of the root counts ($\le 5$ for $G_8$ and $\le 4$ for $G_7$)
+    follows from $\deg P = 5$ and $\deg P_7 = 4$ (and is independently certified
+    homotopy-free by \texttt{pandsysroots}), while Proposition~\ref{prop:bkk7}
+    (BKK mixed-volume bound) remains a standard paper argument.
 
   \item \textbf{Independent homotopy-free Rust certification (\texttt{pandsysroots} + \texttt{pandroots}).}
     A standalone Rust binary directly solves the three-dimensional polynomial systems

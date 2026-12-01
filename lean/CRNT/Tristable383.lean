@@ -530,4 +530,260 @@ theorem obstruction_k6_zero {k1 k2 k3 k4 k5 k7 k8 : ℝ}
   have hpos2 : 0 < k3 * k4 * k5 * k7 := by positivity
   linarith
 
+/-- Any cubic `d3*x^3 + d2*x^2 + d1*x + d0` vanishing at four pairwise-distinct real points
+    must have all four coefficients equal to zero (purely algebraic Vandermonde elimination). -/
+lemma cubic_four_roots_zero {d3 d2 d1 d0 r1 r2 r3 r4 : ℝ}
+    (h12 : r1 ≠ r2) (h13 : r1 ≠ r3) (h14 : r1 ≠ r4)
+    (h23 : r2 ≠ r3) (h24 : r2 ≠ r4) (h34 : r3 ≠ r4)
+    (hp1 : d3 * r1 ^ 3 + d2 * r1 ^ 2 + d1 * r1 + d0 = 0)
+    (hp2 : d3 * r2 ^ 3 + d2 * r2 ^ 2 + d1 * r2 + d0 = 0)
+    (hp3 : d3 * r3 ^ 3 + d2 * r3 ^ 2 + d1 * r3 + d0 = 0)
+    (hp4 : d3 * r4 ^ 3 + d2 * r4 ^ 2 + d1 * r4 + d0 = 0) :
+    d3 = 0 ∧ d2 = 0 ∧ d1 = 0 ∧ d0 = 0 := by
+  have hq2 : d3 * (r2 ^ 2 + r2 * r1 + r1 ^ 2) + d2 * (r2 + r1) + d1 = 0 := by
+    have hdiff : (r2 - r1) * (d3 * (r2 ^ 2 + r2 * r1 + r1 ^ 2) + d2 * (r2 + r1) + d1) = 0 := by
+      linarith [hp1, hp2]
+    exact (mul_eq_zero.mp hdiff).resolve_left (sub_ne_zero.mpr h12.symm)
+  have hq3 : d3 * (r3 ^ 2 + r3 * r1 + r1 ^ 2) + d2 * (r3 + r1) + d1 = 0 := by
+    have hdiff : (r3 - r1) * (d3 * (r3 ^ 2 + r3 * r1 + r1 ^ 2) + d2 * (r3 + r1) + d1) = 0 := by
+      linarith [hp1, hp3]
+    exact (mul_eq_zero.mp hdiff).resolve_left (sub_ne_zero.mpr h13.symm)
+  have hq4 : d3 * (r4 ^ 2 + r4 * r1 + r1 ^ 2) + d2 * (r4 + r1) + d1 = 0 := by
+    have hdiff : (r4 - r1) * (d3 * (r4 ^ 2 + r4 * r1 + r1 ^ 2) + d2 * (r4 + r1) + d1) = 0 := by
+      linarith [hp1, hp4]
+    exact (mul_eq_zero.mp hdiff).resolve_left (sub_ne_zero.mpr h14.symm)
+  have hl3 : d3 * (r3 + r2 + r1) + d2 = 0 := by
+    have hdiff : (r3 - r2) * (d3 * (r3 + r2 + r1) + d2) = 0 := by linarith [hq2, hq3]
+    exact (mul_eq_zero.mp hdiff).resolve_left (sub_ne_zero.mpr h23.symm)
+  have hl4 : d3 * (r4 + r2 + r1) + d2 = 0 := by
+    have hdiff : (r4 - r2) * (d3 * (r4 + r2 + r1) + d2) = 0 := by linarith [hq2, hq4]
+    exact (mul_eq_zero.mp hdiff).resolve_left (sub_ne_zero.mpr h24.symm)
+  have hd3 : d3 = 0 := by
+    have hdiff : (r4 - r3) * d3 = 0 := by linarith [hl3, hl4]
+    exact (mul_eq_zero.mp hdiff).resolve_left (sub_ne_zero.mpr h34.symm)
+  have hd2 : d2 = 0 := by rw [hd3] at hl3; linarith
+  have hd1 : d1 = 0 := by rw [hd3, hd2] at hq2; linarith
+  have hd0 : d0 = 0 := by rw [hd3, hd2, hd1] at hp1; linarith
+  exact ⟨hd3, hd2, hd1, hd0⟩
+
+/-- **Elementary Vieta Lemma (no Descartes' rule required):**
+    If a degree-5 real polynomial `c5*x^5 + c4*x^4 + c3*x^3 + c2*x^2 + c1*x + c0`
+    with `c5 > 0` and `c0 < 0` admits four pairwise-distinct strictly positive real roots,
+    then its fifth root is also strictly positive and necessarily `c4 < 0 ∧ c2 < 0`. -/
+theorem quintic_four_pos_roots_neg_c4_c2 {c5 c4 c3 c2 c1 c0 r1 r2 r3 r4 : ℝ}
+    (hc5 : 0 < c5) (hc0 : c0 < 0)
+    (hr1 : 0 < r1) (hr2 : 0 < r2) (hr3 : 0 < r3) (hr4 : 0 < r4)
+    (h12 : r1 ≠ r2) (h13 : r1 ≠ r3) (h14 : r1 ≠ r4)
+    (h23 : r2 ≠ r3) (h24 : r2 ≠ r4) (h34 : r3 ≠ r4)
+    (hp1 : c5 * r1 ^ 5 + c4 * r1 ^ 4 + c3 * r1 ^ 3 + c2 * r1 ^ 2 + c1 * r1 + c0 = 0)
+    (hp2 : c5 * r2 ^ 5 + c4 * r2 ^ 4 + c3 * r2 ^ 3 + c2 * r2 ^ 2 + c1 * r2 + c0 = 0)
+    (hp3 : c5 * r3 ^ 5 + c4 * r3 ^ 4 + c3 * r3 ^ 3 + c2 * r3 ^ 2 + c1 * r3 + c0 = 0)
+    (hp4 : c5 * r4 ^ 5 + c4 * r4 ^ 4 + c3 * r4 ^ 3 + c2 * r4 ^ 2 + c1 * r4 + c0 = 0) :
+    c4 < 0 ∧ c2 < 0 := by
+  have hs4_pos : 0 < r1 * r2 * r3 * r4 := by positivity
+  obtain ⟨r5, hr5_pos, hr5_mul⟩ : ∃ r5 : ℝ, 0 < r5 ∧ c5 * (r1 * r2 * r3 * r4) * r5 = -c0 :=
+    ⟨-c0 / (c5 * (r1 * r2 * r3 * r4)),
+     div_pos (by linarith) (mul_pos hc5 hs4_pos),
+     by field_simp [ne_of_gt hc5, ne_of_gt hs4_pos]⟩
+  obtain ⟨s1, hs1⟩ : ∃ s1 : ℝ, s1 = r1 + r2 + r3 + r4 := ⟨_, rfl⟩
+  obtain ⟨s2, hs2⟩ : ∃ s2 : ℝ, s2 = r1 * r2 + r1 * r3 + r1 * r4 + r2 * r3 + r2 * r4 + r3 * r4 := ⟨_, rfl⟩
+  obtain ⟨s3, hs3⟩ : ∃ s3 : ℝ, s3 = r1 * r2 * r3 + r1 * r2 * r4 + r1 * r3 * r4 + r2 * r3 * r4 := ⟨_, rfl⟩
+  obtain ⟨s4, hs4⟩ : ∃ s4 : ℝ, s4 = r1 * r2 * r3 * r4 := ⟨_, rfl⟩
+  obtain ⟨d3, hd3_def⟩ : ∃ d3 : ℝ, d3 = c4 + c5 * (s1 + r5) := ⟨_, rfl⟩
+  obtain ⟨d2, hd2_def⟩ : ∃ d2 : ℝ, d2 = c3 - c5 * (s2 + s1 * r5) := ⟨_, rfl⟩
+  obtain ⟨d1, hd1_def⟩ : ∃ d1 : ℝ, d1 = c2 + c5 * (s3 + s2 * r5) := ⟨_, rfl⟩
+  obtain ⟨d0, hd0_def⟩ : ∃ d0 : ℝ, d0 = c1 - c5 * (s4 + s3 * r5) := ⟨_, rfl⟩
+  have hfac : ∀ x : ℝ,
+      (x - r1) * (x - r2) * (x - r3) * (x - r4) * (x - r5) =
+      x ^ 5 - (s1 + r5) * x ^ 4 + (s2 + s1 * r5) * x ^ 3 - (s3 + s2 * r5) * x ^ 2 +
+      (s4 + s3 * r5) * x - s4 * r5 := by
+    intro x; rw [hs1, hs2, hs3, hs4]; ring
+  have hQ : ∀ x : ℝ,
+      x * (d3 * x ^ 3 + d2 * x ^ 2 + d1 * x + d0) =
+      (c5 * x ^ 5 + c4 * x ^ 4 + c3 * x ^ 3 + c2 * x ^ 2 + c1 * x + c0) -
+      c5 * ((x - r1) * (x - r2) * (x - r3) * (x - r4) * (x - r5)) := by
+    intro x
+    rw [hfac x, hd3_def, hd2_def, hd1_def, hd0_def]
+    have hc0_eq : c5 * s4 * r5 = -c0 := by rw [hs4]; exact hr5_mul
+    linear_combination -hc0_eq
+  have hR : ∀ x : ℝ,
+      0 < x →
+      c5 * x ^ 5 + c4 * x ^ 4 + c3 * x ^ 3 + c2 * x ^ 2 + c1 * x + c0 = 0 →
+      (x - r1) * (x - r2) * (x - r3) * (x - r4) = 0 →
+      d3 * x ^ 3 + d2 * x ^ 2 + d1 * x + d0 = 0 := by
+    intro x hx hpx hprod
+    have h := hQ x
+    rw [hpx] at h
+    have h0 : x * (d3 * x ^ 3 + d2 * x ^ 2 + d1 * x + d0) = 0 := by
+      rw [h]; linear_combination -c5 * (x - r5) * hprod
+    exact (mul_eq_zero.mp h0).resolve_left (ne_of_gt hx)
+  have hR1 := hR r1 hr1 hp1 (by ring)
+  have hR2 := hR r2 hr2 hp2 (by ring)
+  have hR3 := hR r3 hr3 hp3 (by ring)
+  have hR4 := hR r4 hr4 hp4 (by ring)
+  obtain ⟨hd3, _, hd1, _⟩ := cubic_four_roots_zero h12 h13 h14 h23 h24 h34 hR1 hR2 hR3 hR4
+  have hs1_pos : 0 < s1 + r5 := by rw [hs1]; positivity
+  have hs3_pos : 0 < s3 + s2 * r5 := by rw [hs2, hs3]; positivity
+  have hmul1 : 0 < c5 * (s1 + r5) := mul_pos hc5 hs1_pos
+  have hmul2 : 0 < c5 * (s3 + s2 * r5) := mul_pos hc5 hs3_pos
+  exact ⟨by linarith, by linarith⟩
+
+/-- The 7-reaction `(3, 7, 3)` subnetwork obtained by dropping reaction 6 (`X1+X2 -> X2+X3`)
+    from `net383`. -/
+def reactantSub7 : Fin 7 → Fin 3 → ℕ
+  | 0 => ![0, 0, 0]
+  | 1 => ![1, 0, 0]
+  | 2 => ![0, 1, 0]
+  | 3 => ![0, 0, 1]
+  | 4 => ![1, 1, 0]
+  | 5 => ![1, 0, 1]
+  | 6 => ![0, 1, 1]
+
+def productSub7 : Fin 7 → Fin 3 → ℕ
+  | 0 => ![1, 0, 0]
+  | 1 => ![1, 1, 1]
+  | 2 => ![0, 0, 0]
+  | 3 => ![0, 1, 0]
+  | 4 => ![0, 0, 1]
+  | 5 => ![1, 0, 0]
+  | 6 => ![1, 1, 1]
+
+def net383Sub7 : ZeroOneQuadNetwork 7 where
+  reactant := reactantSub7
+  product := productSub7
+  reactant_zero_one := by intro j i; fin_cases j <;> fin_cases i <;> decide
+  product_zero_one := by intro j i; fin_cases j <;> fin_cases i <;> decide
+  quadratic := by intro j; fin_cases j <;> decide
+  has_quadratic := ⟨4, by decide⟩
+  nontrivial := by
+    intro j h
+    fin_cases j
+    · exact absurd (congrFun h 0) (by decide)
+    · exact absurd (congrFun h 1) (by decide)
+    · exact absurd (congrFun h 1) (by decide)
+    · exact absurd (congrFun h 1) (by decide)
+    · exact absurd (congrFun h 0) (by decide)
+    · exact absurd (congrFun h 2) (by decide)
+    · exact absurd (congrFun h 0) (by decide)
+
+/-- Every positive steady state of `net383Sub7` with positive rates `κ` has nonzero denominator
+    `D(x₂) = k₂ k₈ + k₄ k₅ - k₅ k₈ x₂`, uniquely determined `(x₁, x₃)` as functions of `x₂`,
+    and satisfies the parametric quintic `P_{k₆=0}(x₂) = 0`. -/
+lemma sub7_steady_state_elim (κ : Fin 7 → ℝ) (hκ : ∀ j : Fin 7, 0 < κ j)
+    (x : Fin 3 → ℝ) (hss : IsPosSteadyState net383Sub7 κ x) :
+    let k1 := κ 0; let k2 := κ 1; let k3 := κ 2; let k4 := κ 3
+    let k5 := κ 4; let k7 := κ 5; let k8 := κ 6
+    let D := k2 * k8 + k4 * k5 - k5 * k8 * x 1
+    D ≠ 0 ∧
+    x 2 = (k3 * k5 * x 1 ^ 2 + k1 * k5 * x 1 - k1 * k2) / (x 1 * D) ∧
+    x 0 = (k1 * k4 + k3 * k8 * x 1 ^ 2) / (x 1 * D) ∧
+    (k3 * k5 ^ 2 * k8 ^ 2) * x 1 ^ 5 +
+    (k3 * k5 * k8 * (k3 * k7 - 2 * k4 * k5)) * x 1 ^ 4 +
+    (k3 * (k1 * k5 * k7 * k8 - k2 ^ 2 * k8 ^ 2 + k4 ^ 2 * k5 ^ 2)) * x 1 ^ 3 +
+    (-k1 * (k2 * k3 * k7 * k8 - 2 * k2 * k4 * k5 * k8 - k3 * k4 * k5 * k7)) * x 1 ^ 2 +
+    (k1 * k4 * (k1 * k5 * k7 - 2 * k2 ^ 2 * k8 - 2 * k2 * k4 * k5)) * x 1 +
+    (-k1 ^ 2 * k2 * k4 * k7) = 0 := by
+  have hk1 := hκ 0; have hk2 := hκ 1; have hk3 := hκ 2; have hk4 := hκ 3
+  have hk5 := hκ 4; have hk7 := hκ 5; have hk8 := hκ 6
+  have hx0 : 0 < x 0 := hss.1 0
+  have hx1 : 0 < x 1 := hss.1 1
+  have hx2 : 0 < x 2 := hss.1 2
+  have hf1 : κ 0 - κ 4 * x 0 * x 1 + κ 6 * x 1 * x 2 = 0 := by
+    have h := hss.2 0
+    simp [massActionRHS, Fin.sum_univ_seven, stoichMatrix, monomial, net383Sub7,
+      reactantSub7, productSub7] at h
+    linarith
+  have hf2 : κ 1 * x 0 - κ 2 * x 1 + κ 3 * x 2 - κ 4 * x 0 * x 1 = 0 := by
+    have h := hss.2 1
+    simp [massActionRHS, Fin.sum_univ_seven, stoichMatrix, monomial, net383Sub7,
+      reactantSub7, productSub7] at h
+    linarith
+  have hf3 : κ 1 * x 0 - κ 3 * x 2 + κ 4 * x 0 * x 1 - κ 5 * x 0 * x 2 = 0 := by
+    have h := hss.2 2
+    simp [massActionRHS, Fin.sum_univ_seven, stoichMatrix, monomial, net383Sub7,
+      reactantSub7, productSub7] at h
+    linarith
+  have heq_x2 : x 1 * (κ 1 * κ 6 + κ 3 * κ 4 - κ 4 * κ 6 * x 1) * x 2 =
+      κ 2 * κ 4 * x 1 ^ 2 + κ 0 * κ 4 * x 1 - κ 0 * κ 1 := by
+    linear_combination (κ 1 - κ 4 * x 1) * hf1 + (κ 4 * x 1) * hf2
+  have hD_ne : κ 1 * κ 6 + κ 3 * κ 4 - κ 4 * κ 6 * x 1 ≠ 0 := by
+    intro hD0
+    have hrhs0 : κ 2 * κ 4 * x 1 ^ 2 + κ 0 * κ 4 * x 1 - κ 0 * κ 1 = 0 := by
+      rw [← heq_x2, hD0]; ring
+    have hpos : 0 < κ 6 * (κ 2 * κ 4 * x 1 ^ 2) + κ 0 * κ 3 * κ 4 := by positivity
+    have hid : κ 6 * (κ 2 * κ 4 * x 1 ^ 2 + κ 0 * κ 4 * x 1 - κ 0 * κ 1) =
+        κ 6 * (κ 2 * κ 4 * x 1 ^ 2) + κ 0 * κ 3 * κ 4 - κ 0 * (κ 1 * κ 6 + κ 3 * κ 4 - κ 4 * κ 6 * x 1) := by
+      ring
+    rw [hrhs0, hD0] at hid
+    linarith
+  have hx1D_ne : x 1 * (κ 1 * κ 6 + κ 3 * κ 4 - κ 4 * κ 6 * x 1) ≠ 0 :=
+    mul_ne_zero (ne_of_gt hx1) hD_ne
+  have hx2_eq : x 2 = (κ 2 * κ 4 * x 1 ^ 2 + κ 0 * κ 4 * x 1 - κ 0 * κ 1) /
+      (x 1 * (κ 1 * κ 6 + κ 3 * κ 4 - κ 4 * κ 6 * x 1)) := by
+    rw [eq_div_iff hx1D_ne]; linarith
+  have hx0_mul : x 1 * (κ 1 * κ 6 + κ 3 * κ 4 - κ 4 * κ 6 * x 1) * x 0 =
+      κ 0 * κ 3 + κ 2 * κ 6 * x 1 ^ 2 := by
+    have hmul : κ 4 * (x 1 * (κ 1 * κ 6 + κ 3 * κ 4 - κ 4 * κ 6 * x 1) * x 0 -
+        (κ 0 * κ 3 + κ 2 * κ 6 * x 1 ^ 2)) = 0 := by
+      linear_combination -(κ 1 * κ 6 + κ 3 * κ 4 - κ 4 * κ 6 * x 1) * hf1 + κ 6 * heq_x2
+    linarith [(mul_eq_zero.mp hmul).resolve_left (ne_of_gt hk5)]
+  have hx0_eq : x 0 = (κ 0 * κ 3 + κ 2 * κ 6 * x 1 ^ 2) /
+      (x 1 * (κ 1 * κ 6 + κ 3 * κ 4 - κ 4 * κ 6 * x 1)) := by
+    rw [eq_div_iff hx1D_ne]; linarith
+  refine ⟨hD_ne, hx2_eq, hx0_eq, ?_⟩
+  have hpoly_mul :
+      -(x 1 * (κ 1 * κ 6 + κ 3 * κ 4 - κ 4 * κ 6 * x 1)) ^ 2 *
+        (κ 1 * x 0 - κ 3 * x 2 + κ 4 * x 0 * x 1 - κ 5 * x 0 * x 2) =
+      (κ 2 * κ 4 ^ 2 * κ 6 ^ 2) * x 1 ^ 5 +
+      (κ 2 * κ 4 * κ 6 * (κ 2 * κ 5 - 2 * κ 3 * κ 4)) * x 1 ^ 4 +
+      (κ 2 * (κ 0 * κ 4 * κ 5 * κ 6 - κ 1 ^ 2 * κ 6 ^ 2 + κ 3 ^ 2 * κ 4 ^ 2)) * x 1 ^ 3 +
+      (-κ 0 * (κ 1 * κ 2 * κ 5 * κ 6 - 2 * κ 1 * κ 3 * κ 4 * κ 6 - κ 2 * κ 3 * κ 4 * κ 5)) * x 1 ^ 2 +
+      (κ 0 * κ 3 * (κ 0 * κ 4 * κ 5 - 2 * κ 1 ^ 2 * κ 6 - 2 * κ 1 * κ 3 * κ 4)) * x 1 +
+      (-κ 0 ^ 2 * κ 1 * κ 3 * κ 5) := by
+    have hrewrite :
+        -(x 1 * (κ 1 * κ 6 + κ 3 * κ 4 - κ 4 * κ 6 * x 1)) ^ 2 *
+          (κ 1 * x 0 - κ 3 * x 2 + κ 4 * x 0 * x 1 - κ 5 * x 0 * x 2) =
+        -(x 1 * (κ 1 * κ 6 + κ 3 * κ 4 - κ 4 * κ 6 * x 1)) *
+          ((κ 1 + κ 4 * x 1) * (x 1 * (κ 1 * κ 6 + κ 3 * κ 4 - κ 4 * κ 6 * x 1) * x 0) -
+           κ 3 * (x 1 * (κ 1 * κ 6 + κ 3 * κ 4 - κ 4 * κ 6 * x 1) * x 2)) +
+        κ 5 * (x 1 * (κ 1 * κ 6 + κ 3 * κ 4 - κ 4 * κ 6 * x 1) * x 0) *
+              (x 1 * (κ 1 * κ 6 + κ 3 * κ 4 - κ 4 * κ 6 * x 1) * x 2) := by
+      ring
+    rw [hrewrite, hx0_mul, heq_x2]
+    ring
+  rw [← hpoly_mul, hf3]
+  ring
+
+/-- **Complete End-to-End Algebraic Obstruction for the `κ₆ = 0` Subnetwork (Theorem):**
+    For ALL strictly positive rate constants `κ : Fin 7 → ℝ`, the 7-reaction subnetwork
+    `net383Sub7` (`G₈ \ {X₁+X₂ → X₂+X₃}`) admits at most 3 pairwise-distinct positive
+    steady states — proved directly from the mass-action ODEs with zero external axioms
+    or paper gaps. -/
+theorem no_four_pos_steady_states_sub7 (κ : Fin 7 → ℝ) (hκ : ∀ j : Fin 7, 0 < κ j) :
+    ¬ ∃ E : Fin 4 → (Fin 3 → ℝ),
+        (∀ a b : Fin 4, a ≠ b → E a ≠ E b) ∧
+        (∀ i : Fin 4, IsPosSteadyState net383Sub7 κ (E i)) := by
+  rintro ⟨E, hdist, hss⟩
+  have hE := fun i => sub7_steady_state_elim κ hκ (E i) (hss i)
+  have hy_ne : ∀ a b : Fin 4, a ≠ b → E a 1 ≠ E b 1 := by
+    intro a b hab heq
+    apply hdist a b hab
+    funext idx
+    fin_cases idx
+    · change E a 0 = E b 0; rw [(hE a).2.2.1, (hE b).2.2.1, heq]
+    · exact heq
+    · change E a 2 = E b 2; rw [(hE a).2.1, (hE b).2.1, heq]
+  have hk1 := hκ 0; have hk2 := hκ 1; have hk3 := hκ 2; have hk4 := hκ 3
+  have hk5 := hκ 4; have hk7 := hκ 5; have hk8 := hκ 6
+  have hc5 : 0 < κ 2 * κ 4 ^ 2 * κ 6 ^ 2 := by positivity
+  have hc0 : -κ 0 ^ 2 * κ 1 * κ 3 * κ 5 < 0 := by
+    have : 0 < κ 0 ^ 2 * κ 1 * κ 3 * κ 5 := by positivity
+    linarith
+  have hneg := quintic_four_pos_roots_neg_c4_c2 hc5 hc0
+    ((hss 0).1 1) ((hss 1).1 1) ((hss 2).1 1) ((hss 3).1 1)
+    (hy_ne 0 1 (by decide)) (hy_ne 0 2 (by decide)) (hy_ne 0 3 (by decide))
+    (hy_ne 1 2 (by decide)) (hy_ne 1 3 (by decide)) (hy_ne 2 3 (by decide))
+    (hE 0).2.2.2 (hE 1).2.2.2 (hE 2).2.2.2 (hE 3).2.2.2
+  exact obstruction_k6_zero hk1 hk2 hk3 hk4 hk5 hk7 hk8 hneg
+
 end CRNT.Tristable383
