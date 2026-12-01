@@ -1,0 +1,9 @@
+/rust-certifier/target
+/lean/.lake
+*.aux
+*.log
+*.out
+*.fls
+*.fdb_latexmk
+__pycache__/
+.DS_Store

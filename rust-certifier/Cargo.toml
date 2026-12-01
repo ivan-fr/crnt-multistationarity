@@ -1,0 +1,8 @@
+[package]
+name = "crnt-certifier"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+pandroots = "0.31.0"
+pandsysroots = "0.34.0"

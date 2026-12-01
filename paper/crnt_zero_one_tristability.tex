@@ -1,0 +1,637 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Jac}{\operatorname{Jac}}
+\newcommand{\Vol}{\operatorname{Vol}}
+
+\title[BKK-Tight Tristability in Minimal Zero-One Reaction Networks]{%
+  BKK-Tight Tristability and Four-State Dynamics in\\
+  Minimal Quadratic Zero-One Reaction Networks}
+
+\author{Ivan Besevic}
+\address{ESIEE-IT, France}
+\email{ivan.besevic@edu.esiee-it.fr}
+\thanks{ORCID: \texttt{0009-0004-4124-1465}. All Lean~4.36.0 proofs, Rust certifiers,
+and Python verification scripts are publicly reproducible at
+\url{https://github.com/ivan-fr/crnt-multistationarity}.}
+
+\date{December 2026}
+
+\subjclass[2020]{Primary 92C42, 34C60; Secondary 14P10, 68V20}
+\keywords{Chemical reaction network theory, zero-one reaction networks, multistability,
+tristability, BKK bound, Routh--Hurwitz criterion, Lean 4 formal verification}
+
+\begin{document}
+
+\begin{abstract}
+Tang and Zhang (August 2026, \texttt{arXiv:2608.01116}) recently completed the
+classification of multistability in minimal $(3,6,3)$ quadratic zero-one chemical
+reaction networks, proving that no $(3,6,3)$ network admits more than $3$ positive
+steady states despite the Bernstein--Kushnirenko--Khovanskii (BKK) upper bound of $5$
+for three-species quadratic zero-one systems. This left open whether the ceiling of $3$
+is already surpassed at $m=7$ reactions, and whether the exact BKK bound of $5$ positive
+steady states---and hence \emph{tristability} ($3$ exponentially stable steady states)---is
+realizable by a small quadratic zero-one network.
+
+We resolve both questions affirmatively with small exact integer rate constants and
+radical-free rational univariate reductions:
+\begin{enumerate}
+  \item We construct a full-dimensional $(3,8,3)$ quadratic zero-one network with integer
+    rates $\kappa = (6,1,7,150,219,116,225,21)$ admitting \emph{five} pairwise-distinct
+    nondegenerate positive steady states---attaining the exact BKK bound of $5$---of which
+    \emph{three} are exponentially stable nodes and \emph{two} are unstable saddles
+    (Theorem~\ref{thm:383}). This attains the maximum stability count permitted by
+    Tang and Zhang's sign-alternation theorem for all $(3,m,3)$ quadratic zero-one networks.
+  \item We construct a full-dimensional $(3,7,3)$ quadratic zero-one network using all
+    seven distinct quadratic reactant complexes with integer rates
+    $\kappa = (724,4959,41,17147,9,50,55)$ admitting \emph{four} nondegenerate positive
+    steady states ($2$ exponentially stable, $2$ unstable), immediately breaking the
+    $(3,6,3)$ ceiling of $3$ with a single additional reaction (Theorem~\ref{thm:373}).
+  \item By convex geometry of the Newton polytope we prove that no $(3,7,3)$ network with
+    a repeated reactant complex can exceed $4$ isolated complex steady states
+    (Proposition~\ref{prop:bkk7}), and we give a short exact Descartes obstruction explaining
+    why deleting the repeated-reactant reaction in our $(3,8,3)$ network collapses its
+    capacity to at most $3$ positive steady states (Proposition~\ref{prop:obstruction}).
+    Based on an exhaustive multi-core scan of all $96{,}004$ canonical $(3,7,3)$ networks
+    with seven distinct reactants, we conjecture that $m=8$ is the exact minimum reaction
+    count for five positive steady states and tristability in three-species quadratic
+    zero-one networks.
+\end{enumerate}
+The constructive core of every main result---the $3 \times 3$ Routh--Hurwitz and
+instability criteria, stoichiometric rank $3$, existence of all $5$ (resp.\ $4$)
+ordered pairwise-distinct nondegenerate positive steady states with their exact
+exponential stability and instability types, and the sign impossibility in
+Proposition~\ref{prop:obstruction}---is formally machine-checked from first principles in
+Lean~4.36.0 using only the three standard axioms (\texttt{propext},
+\texttt{Classical.choice}, \texttt{Quot.sound}); completeness of the root counts follows
+from $\deg P = 5$ and $\deg P_7 = 4$, while Proposition~\ref{prop:bkk7} (BKK mixed volume)
+and Descartes' rule of signs are standard paper arguments. All steady states are
+independently cross-certified without homotopy continuation via
+\texttt{pandsysroots}/\texttt{pandroots} and to $250$ decimal places in \texttt{mpmath}.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+Identifying the smallest biochemical reaction networks capable of multistationarity
+and multistability is a central theme in chemical reaction network theory (CRNT),
+motivated both by the inheritance of multistability from subnetworks to larger
+signaling pathways \cite{JiaoTangZeng2025,TangZhang2026} and by the design of minimal
+synthetic decision circuits. In unit-stoichiometry (\emph{zero-one}) networks, all
+reactant and product stoichiometric coefficients lie in $\{0,1\}$, capturing elementary
+binding, dissociation, and catalytic interactions such as multisite protein
+phosphorylation \cite{WangSontag2008,Flockerzi2014,Feliu2023}.
+
+In sequential distributive $n$-site phosphorylation, Wang and Sontag \cite{WangSontag2008}
+proved the exact upper bound of $2n-1$ positive steady states, and Flockerzi, Holstein,
+and Conradi \cite{Flockerzi2014} showed that this bound is attained for $n=3$ ($5$ steady
+states) and $n=4$ ($7$ steady states), while Feliu et al.~\cite{Feliu2023} and Kaihnsa
+and Telek \cite{KaihnsaTelek2024} characterized the connectedness of the multistationarity
+parameter regions for all $n$. By contrast, for general minimal zero-one reaction
+networks, the sharp capacity thresholds by species count $s$, reaction count $m$, and
+stoichiometric dimension $d$---denoted $(s,m,d)$---have only recently begun to emerge.
+Jiao, Tang, and Zeng \cite{JiaoTangZeng2025} proved that one-dimensional zero-one networks
+and two-dimensional zero-one networks with at most three species admit at most one
+nondegenerate positive steady state, pinning down $(3,5,3)$ and $(3,6,3)$ as the minimal
+classes for nondegenerate multistationarity and multistability, respectively. Using
+steady-state ideal equivalence \cite{JiaoTang2026} and a positive-isoline elimination
+method, Tang and Zhang \cite{TangZhang2026} recently achieved a complete classification
+of $(3,6,3)$ quadratic zero-one networks:
+
+\begin{itemize}
+  \item (\emph{Structural alternation for all $(3,m,3)$}, \cite[Theorem~1]{TangZhang2026}.)
+    For any $(3,m,3)$ quadratic zero-one network admitting $N \ge 2$ nondegenerate
+    positive steady states, the Jacobian determinants alternate in sign along a coordinate
+    ordering, and the number of exponentially stable steady states is $N/2$ when $N$ is
+    even and $(N \pm 1)/2$ when $N$ is odd.
+  \item (\emph{Sharp ceiling for $(3,6,3)$}, \cite[Theorem~2]{TangZhang2026}.)
+    Among all $1{,}367{,}698$ dynamically nontrivial $(3,6,3)$ quadratic zero-one networks,
+    $375$ admit $3$ positive steady states ($373$ bistable, $2$ with one stable state),
+    and \emph{none} admits $4$ or $5$ positive steady states---well below the BKK upper
+    bound of $5$ and the Bezout bound of $8$.
+\end{itemize}
+
+For related small bimolecular networks with non-unit stoichiometry (allowing complexes
+such as $2X$), Peng \cite{Peng2026} recently classified two-species bistability with
+inflows and linear removal. For zero-one networks, however, Tang and Zhang's
+August 2026 theorem immediately raises two sharp open questions:
+\begin{enumerate}
+  \item[(Q1)] Does adding a single reaction---passing from $(3,6,3)$ to $(3,7,3)$---already
+    break the upper bound of $3$ positive steady states?
+  \item[(Q2)] Is the theoretical BKK ceiling of $5$ positive steady states (and hence
+    \emph{tristability}, with $3$ exponentially stable steady states) attainable by a
+    quadratic zero-one network in $(3,m,3)$, and for what minimal reaction count $m$?
+\end{enumerate}
+
+The present paper resolves (Q1) at $m=7$ (Theorem~\ref{thm:373}) and resolves (Q2) at
+$m=8$ (Theorem~\ref{thm:383}), while establishing a convex-geometric BKK barrier for
+repeated-reactant $(3,7,3)$ networks (Proposition~\ref{prop:bkk7}) and an exact
+Descartes obstruction for the $7$-reaction subnetwork of our tristable witness
+(Proposition~\ref{prop:obstruction}). Both witness networks feature small exact integer
+rate constants and admit radical-free rational univariate reductions, allowing completely
+algebraic, zero-\texttt{sorry} formal proofs in Lean~4.36.0.
+
+\section{Preliminaries and the BKK Mixed-Volume Barrier}
+
+\begin{definition}
+A \emph{$(3,m,3)$ quadratic zero-one reaction network} $G$ on species $X_1, X_2, X_3$
+consists of $m$ reactions
+\[
+  \sum_{i=1}^3 \mu_{ij} X_i \xrightarrow{\kappa_j} \sum_{i=1}^3 \nu_{ij} X_i,
+  \qquad j = 1, \dots, m,
+\]
+with rate constants $\kappa_j > 0$, stoichiometric coefficients
+$\mu_{ij}, \nu_{ij} \in \{0,1\}$, $(\mu_{1j},\mu_{2j},\mu_{3j}) \ne (\nu_{1j},\nu_{2j},\nu_{3j})$,
+reactant molecularity $\sum_{i=1}^3 \mu_{ij} \le 2$ for all $j$ (with equality for at
+least one $j$), and stoichiometric matrix $\mathcal{N} = (\nu_{ij} - \mu_{ij}) \in \Z^{3 \times m}$
+of full rank $\operatorname{rank}(\mathcal{N}) = 3$.
+\end{definition}
+
+Under mass-action kinetics, concentrations $x = (x_1, x_2, x_3)^\top \in \R_{>0}^3$
+evolve according to
+\[
+  \dot{x} = f(\kappa, x) = \mathcal{N} v(\kappa, x),
+  \qquad v_j(\kappa, x) = \kappa_j x_1^{\mu_{1j}} x_2^{\mu_{2j}} x_3^{\mu_{3j}}.
+\]
+Since $\operatorname{rank}(\mathcal{N}) = 3$, there are no linear conservation laws and
+the entire positive orthant $\R_{>0}^3$ is a single stoichiometric compatibility class.
+A positive steady state $x^* \in \R_{>0}^3$ satisfies $f(\kappa, x^*) = 0$; it is
+\emph{nondegenerate} if $\det \Jac_f(\kappa, x^*) \ne 0$, \emph{exponentially stable}
+if every complex eigenvalue $\mu$ of $\Jac_f(\kappa, x^*)$ satisfies $\operatorname{Re}(\mu) < 0$,
+and \emph{unstable} if $\Jac_f(\kappa, x^*)$ has an eigenvalue with $\operatorname{Re}(\mu) > 0$.
+
+\begin{lemma}[$3 \times 3$ Routh--Hurwitz and instability criteria]\label{lem:rh}
+Let $J \in \R^{3 \times 3}$ have characteristic polynomial
+\[
+  \det(\mu I_3 - J) = \mu^3 + a_1 \mu^2 + a_2 \mu + a_3,
+\]
+where $a_1 = -\operatorname{tr}(J)$, $a_2$ is the sum of the three $2 \times 2$ principal
+minors of $J$, and $a_3 = -\det(J)$.
+\begin{enumerate}
+  \item If $a_1 > 0$, $a_3 > 0$, and $a_1 a_2 - a_3 > 0$, then $\det(J) \ne 0$ and every
+    complex eigenvalue $\mu \in \C$ of $J$ satisfies $\operatorname{Re}(\mu) < 0$.
+  \item If $\det(J) > 0$ (equivalently $a_3 < 0$), then $\det(J) \ne 0$ and $J$ possesses
+    a strictly positive real eigenvalue $r > 0$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) From $a_1 > 0$, $a_3 > 0$, and $a_1 a_2 - a_3 > 0$, we obtain $a_2 > a_3/a_1 > 0$
+and $\det(J) = -a_3 \ne 0$. Suppose for contradiction that $\mu = u + iv$ with $u \ge 0$
+satisfies $\mu^3 + a_1 \mu^2 + a_2 \mu + a_3 = 0$. Taking real and imaginary parts gives
+\[
+  u^3 - 3uv^2 + a_1(u^2 - v^2) + a_2 u + a_3 = 0,
+  \qquad
+  v(3u^2 - v^2 + 2 a_1 u + a_2) = 0.
+\]
+If $v = 0$, then $u^3 + a_1 u^2 + a_2 u + a_3 \ge a_3 > 0$, a contradiction. If $v \ne 0$,
+then $v^2 = 3u^2 + 2a_1 u + a_2$; substituting this into the real part yields
+\[
+  -8 u^3 - 8 a_1 u^2 - 2(a_1^2 + a_2) u - (a_1 a_2 - a_3) = 0,
+\]
+which is impossible since every term on the left is nonpositive and $-(a_1 a_2 - a_3) < 0$.
+
+(2) Let $p(r) = r^3 + a_1 r^2 + a_2 r + a_3$. Then $p(0) = a_3 = -\det(J) < 0$, while for
+$R = |a_1| + |a_2| + |a_3| + 1 \ge 1$ we have $p(R) \ge R^3 - (|a_1| + |a_2| + |a_3|)R^2 = R^2 > 0$.
+By the intermediate value theorem, $p(r) = 0$ for some $r \in (0, R)$.
+\end{proof}
+
+There are exactly $7$ quadratic zero-one reactant complexes on three species:
+\[
+  \mathcal{M} = \{0,\; X_1,\; X_2,\; X_3,\; X_1+X_2,\; X_1+X_3,\; X_2+X_3\},
+\]
+corresponding to the $7$ vertices $V = \{0,1\}^3 \setminus \{(1,1,1)\}$ of the unit cube,
+and $7 \times 7 = 49$ nontrivial quadratic zero-one reactions in total (products may use
+any of the $8$ complexes in $\{0,1\}^3$ distinct from the reactant).
+
+\begin{proposition}[BKK necessity of all seven reactants for five steady states]\label{prop:bkk7}
+Let $G$ be any $(3,m,3)$ quadratic zero-one network whose steady-state system has finitely
+many solutions in $(\C^*)^3$. Then $G$ has at most $5$ isolated solutions in $(\C^*)^3$.
+Moreover, if at least one reactant complex in $\mathcal{M}$ does not occur in $G$, then
+$G$ has at most $4$ isolated solutions in $(\C^*)^3$. In particular, no $(3,7,3)$ network
+with a repeated reactant complex can admit $5$ positive steady states.
+\end{proposition}
+
+\begin{proof}
+Each steady-state polynomial $f_i(x_1, x_2, x_3)$ is supported on a subset of the
+reactant exponents $S \subseteq V = \{0,1\}^3 \setminus \{(1,1,1)\}$. Let $P = \operatorname{conv}(V)$.
+Since $P$ is obtained from $[0,1]^3$ by slicing off the single corner simplex
+$\Delta_{(1,1,1)} = \{x \in [0,1]^3 : x_1 + x_2 + x_3 \ge 2\}$ of Euclidean volume $1/6$,
+we have $\Vol(P) = 1 - 1/6 = 5/6$. By Bernstein's theorem \cite{Bernstein1975}, the
+number of isolated solutions in $(\C^*)^3$ is bounded above by the mixed volume
+$\operatorname{MV}(P,P,P) = 3!\,\Vol(P) = 5$.
+
+Now suppose $S \subseteq V \setminus \{v\}$ for some vertex $v \in V$. Since every
+vertex $v \in V$ is an extreme point of $[0,1]^3$, its three adjacent vertices in
+$\{0,1\}^3$ define a corner simplex $\Delta_v \subset [0,1]^3$ of volume $1/6$ disjoint
+from $\operatorname{conv}(V \setminus \{v\})$:
+\begin{itemize}
+  \item If $v = (0,0,0)$, then $\Delta_v = \{x \in [0,1]^3 : x_1 + x_2 + x_3 \le 1\}$ is
+    disjoint from $\Delta_{(1,1,1)}$ (except on a set of measure zero), so
+    $\Vol(\operatorname{conv}(V \setminus \{v\})) = 1 - 2/6 = 4/6$.
+  \item If $v = (1,0,0)$ (or symmetrically $(0,1,0)$, $(0,0,1)$), then
+    $Q_v = \operatorname{conv}(V \setminus \{v\})$ lies in the intersection of
+    $\{x_1 + x_2 + x_3 \le 2\}$ and $\{x_1 \le x_2 + x_3\}$, cutting off the simplex
+    $\{x \in [0,1]^3 : x_1 \ge x_2 + x_3\}$ of volume $1/6$ disjoint in interior from
+    $\Delta_{(1,1,1)}$, giving $\Vol(Q_v) \le 5/6 - 1/6 = 4/6$.
+  \item If $v = (1,1,0)$ (or symmetrically $(1,0,1)$, $(0,1,1)$), then every remaining
+    vertex in $V \setminus \{v\}$ satisfies $x_1 + x_2 \le 1 + x_3$, cutting off the
+    simplex $\{x \in [0,1]^3 : x_1 + x_2 \ge 1 + x_3,\; x_1 + x_2 + x_3 \le 2\}$; direct
+    triangulation (or the reflection $x_3 \mapsto 1 - x_3$ mapping $(1,1,0) \mapsto (1,1,1)$
+    and $(1,1,1) \mapsto (1,1,0)$) gives $\Vol(\operatorname{conv}(V \setminus \{v\})) \le 4/6$.
+\end{itemize}
+Hence the BKK mixed volume drops to at most $3! \cdot (4/6) = 4$. If a $(3,7,3)$ network
+repeats any reactant complex, at most $6$ distinct complexes from $\mathcal{M}$ appear,
+so at least one $v \in V$ is absent and at most $4$ isolated positive steady states can exist.
+\end{proof}
+
+\section{BKK-Tight Tristability in a $(3,8,3)$ Network}\label{sec:383}
+
+We now exhibit an explicit $(3,8,3)$ quadratic zero-one network that attains both the
+exact BKK upper bound of $5$ positive steady states and the maximum stability count of
+$3$ exponentially stable steady states (tristability).
+
+\begin{theorem}[BKK-tight tristability in $(3,8,3)$]\label{thm:383}
+Consider the $(3,8,3)$ quadratic zero-one reaction network $G_8$:
+\begin{align*}
+  0 &\xrightarrow{\kappa_1} X_1, &
+  X_1 &\xrightarrow{\kappa_2} X_1 + X_2 + X_3, &
+  X_2 &\xrightarrow{\kappa_3} 0, &
+  X_3 &\xrightarrow{\kappa_4} X_2, \\
+  X_1 + X_2 &\xrightarrow{\kappa_5} X_3, &
+  X_1 + X_2 &\xrightarrow{\kappa_6} X_2 + X_3, &
+  X_1 + X_3 &\xrightarrow{\kappa_7} X_1, &
+  X_2 + X_3 &\xrightarrow{\kappa_8} X_1 + X_2 + X_3,
+\end{align*}
+with exact positive integer rate constants
+\[
+  \kappa^* = (6,\; 1,\; 7,\; 150,\; 219,\; 116,\; 225,\; 21).
+\]
+Then $\operatorname{rank}(\mathcal{N}_{G_8}) = 3$, and the mass-action system admits
+exactly $5$ nondegenerate positive steady states $E_1, E_2, E_3, E_4, E_5 \in \R_{>0}^3$
+(ordered by $x_2$), of which $E_1, E_3, E_5$ are exponentially stable and $E_2, E_4$ are
+unstable. In particular, $G_8$ is tristable and hits the BKK upper bound of $5$.
+\end{theorem}
+
+\begin{proof}
+The stoichiometric matrix of $G_8$ is
+\[
+  \mathcal{N}_{G_8} =
+  \begin{pmatrix}
+    1 & 0 & 0 & 0 & -1 & -1 & 0 & 1 \\
+    0 & 1 & -1 & 1 & -1 & 0 & 0 & 0 \\
+    0 & 1 & 0 & -1 & 1 & 1 & -1 & 0
+  \end{pmatrix}.
+\]
+Its columns $(1,3,7)$ form $\operatorname{diag}(1,-1,-1)$, so
+$\operatorname{rank}(\mathcal{N}_{G_8}) = 3$. At $\kappa = \kappa^*$, the mass-action
+steady-state equations contain only $11$ monomials:
+\begin{align*}
+  f_1(x) &= 6 - 335\, x_1 x_2 + 21\, x_2 x_3 = 0, \\
+  f_2(x) &= x_1 - 7\, x_2 + 150\, x_3 - 219\, x_1 x_2 = 0, \\
+  f_3(x) &= x_1 - 150\, x_3 + 335\, x_1 x_2 - 225\, x_1 x_3 = 0.
+\end{align*}
+Solving $f_1 = 0$ linearly for $x_1 = (6 + 21 x_2 x_3)/(335 x_2)$ and substituting into
+$f_2 = 0$ yields an equation that is \emph{linear} in $x_3$. Thus both $x_1$ and $x_3$
+are pure rational functions of $x_2$ with no radicals:
+\[
+  x_1(x_2) = \frac{900 + 147\, x_2^2}{x_2(50271 - 4599\, x_2)},
+  \qquad
+  x_3(x_2) = \frac{2345\, x_2^2 + 1314\, x_2 - 6}{x_2(50271 - 4599\, x_2)}.
+\]
+Both $x_1(x_2)$ and $x_3(x_2)$ are strictly positive precisely on the open interval
+$(x_2^-, x_2^+)$ where $x_2^- = (-657 + \sqrt{445719})/2345 \approx 0.004530$ and
+$x_2^+ = 50271/4599 \approx 10.930855$. Substituting $x_1(x_2)$ and $x_3(x_2)$ into
+$f_3 = 0$ gives the exact algebraic identity
+\[
+  x_2^2(50271 - 4599\, x_2)^2 \, f_3(x_1(x_2), x_2, x_3(x_2)) = -9\, P(x_2),
+\]
+where $P \in \Z[x_2]$ is the quintic polynomial
+\begin{multline*}
+  P(x_2) = 25164195\, x_2^5 - 446117413\, x_2^4 + 2022114507\, x_2^3 \\
+           - 529483350\, x_2^2 + 19510800\, x_2 - 135000.
+\end{multline*}
+Evaluating $P$ at the six exact rational witnesses
+$q = (\frac{1}{200}, \frac{1}{50}, \frac{1}{10}, 1, 9, 10) \subset (x_2^-, x_2^+)$
+yields strict sign alternation $(-, +, -, +, -, +)$, establishing $5$ distinct positive
+roots in $(x_2^-, x_2^+)$ by the intermediate value theorem; since $\deg P = 5$, there
+are no other roots.
+
+To certify nondegeneracy and stability algebraically, we tighten the five root brackets
+to the disjoint rational intervals $I_1, \dots, I_5 \subset (x_2^-, x_2^+)$ listed in
+Table~\ref{tab:383}, verify opposite signs of $P$ at the endpoints of each $I_k$, deduce
+rational enclosures for $x_1(x_2)$ and $x_3(x_2)$ on $I_k$, and evaluate the Routh--Hurwitz
+invariants $(a_1, a_2, a_3 = -\det J, a_1 a_2 - a_3)$ of $\Jac_f(\kappa^*, x)$ by sound
+rational interval arithmetic. On $I_1, I_3, I_5$ we obtain $a_1 > 0$, $a_3 > 0$, and
+$a_1 a_2 - a_3 > 0$, certifying exponential stability by Lemma~\ref{lem:rh}(1); on
+$I_2, I_4$ we obtain $\det(J) > 0$, certifying nondegeneracy and instability by
+Lemma~\ref{lem:rh}(2).
+\end{proof}
+
+\begin{table}[ht]
+\centering
+\caption{Certified positive steady states of the $(3,8,3)$ tristable network $G_8$ at
+$\kappa^* = (6,1,7,150,219,116,225,21)$. Coordinates and invariants are verified to $250$
+decimal places ($\max |f_i| < 1.2 \times 10^{-248}$); the rational $x_2$-brackets $I_k$
+are kernel-checked in Lean~4.36.0.}
+\label{tab:383}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}clllllc@{}}
+\toprule
+State & Rational bracket $I_k$ for $x_2$ & $(x_1, x_2, x_3)$ & $\det(J)$ & $a_1$ & $a_1 a_2 - a_3$ & Type \\
+\midrule
+$E_1$ & $[\frac{9}{1000}, \frac{91}{10000}]$ & $(1.97367, 0.00908, 0.01343)$ & $-2.052 \times 10^5$ & $1036.35$ & $+1.700 \times 10^8$ & Stable \\
+$E_2$ & $[\frac{33}{1000}, \frac{17}{500}]$  & $(0.53640, 0.03348, 0.02421)$ & $+4.941 \times 10^4$ & $406.38$  & $+4.126 \times 10^6$ & Unstable \\
+$E_3$ & $[\frac{23}{100}, \frac{6}{25}]$     & $(0.07899, 0.23366, 0.03733)$ & $-6.333 \times 10^4$ & $270.35$  & $+3.588 \times 10^6$ & Stable \\
+$E_4$ & $[\frac{397}{50}, \frac{159}{20}]$   & $(0.09310, 7.94019, 1.44924)$ & $+1.575 \times 10^6$ & $2858.30$ & $+3.930 \times 10^8$ & Unstable \\
+$E_5$ & $[\frac{951}{100}, \frac{238}{25}]$  & $(0.22875, 9.51184, 3.61914)$ & $-4.792 \times 10^6$ & $3445.03$ & $+1.196 \times 10^9$ & Stable \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{remark}
+At all five steady states of $G_8$, the Jacobian eigenvalues are in fact purely real
+(three attracting nodes and two saddles):
+$\lambda(E_1) \approx (-841.44, -193.65, -1.26)$,
+$\lambda(E_2) \approx (-379.61, -30.97, +4.20)$,
+$\lambda(E_3) \approx (-206.40, -58.73, -5.23)$,
+$\lambda(E_4) \approx (-2809.36, -58.52, +9.58)$, and
+$\lambda(E_5) \approx (-3341.14, -87.51, -16.39)$.
+\end{remark}
+
+Notice that $G_8$ contains all $7$ quadratic reactant complexes, with $X_1 + X_2$ being
+the unique repeated reactant (reactions $5$ and $6$). Setting $\kappa_6 = 0$ removes
+$X_1 + X_2 \to X_2 + X_3$ and leaves a $7$-distinct-reactant $(3,7,3)$ subnetwork whose
+elimination polynomial still has degree $5$. Remarkably, an elementary algebraic
+obstruction prevents this $7$-reaction subnetwork from ever achieving $5$ positive roots:
+
+\begin{proposition}[Exact Descartes obstruction on the $\kappa_6 = 0$ subnetwork]\label{prop:obstruction}
+For general positive rate constants $\kappa = (k_1, \dots, k_8) \in \R_{>0}^8$ of $G_8$,
+setting $k_6 = 0$ produces the quintic elimination polynomial
+$P_{k_6=0}(x_2) = \sum_{j=0}^5 c_j x_2^j$ with $c_5 = k_3 k_5^2 k_8^2 > 0$,
+$c_0 = -k_1^2 k_2 k_4 k_7 < 0$, and
+\[
+  c_4 = k_3 k_5 k_8 (k_3 k_7 - 2 k_4 k_5),
+  \qquad
+  c_2 = -k_1 (k_2 k_3 k_7 k_8 - 2 k_2 k_4 k_5 k_8 - k_3 k_4 k_5 k_7).
+\]
+For all strictly positive $(k_1, k_2, k_3, k_4, k_5, k_7, k_8) \in \R_{>0}^7$, it is
+impossible to have both $c_4 < 0$ and $c_2 < 0$. Consequently, $P_{k_6=0}$ has at most $3$
+sign changes in its coefficients, and by Descartes' rule of signs the $7$-reaction
+subnetwork $G_8 \setminus \{X_1 + X_2 \to X_2 + X_3\}$ admits at most $3$ positive
+steady states for all positive rate constants.
+\end{proposition}
+
+\begin{proof}
+Suppose $c_4 < 0$ and $c_2 < 0$. Since $k_3 k_5 k_8 > 0$, $c_4 < 0$ implies
+$k_3 k_7 - 2 k_4 k_5 < 0$. Since $k_1 > 0$, $c_2 < 0$ implies
+\[
+  0 < k_2 k_8 (k_3 k_7 - 2 k_4 k_5) - k_3 k_4 k_5 k_7.
+\]
+However, $k_2 k_8 (k_3 k_7 - 2 k_4 k_5) < 0$ and $-k_3 k_4 k_5 k_7 < 0$, a contradiction.
+Because $c_5 > 0$ and $c_0 < 0$, having $\max(c_4, c_2) \ge 0$ restricts the sequence
+$(c_5, c_4, c_3, c_2, c_1, c_0)$ to at most $3$ sign changes.
+\end{proof}
+
+Turning on $k_6 > 0$ adds strictly negative terms $-k_3 k_8(k_2 k_6 k_8 + 3 k_4 k_5 k_6 + k_4 k_6^2)$
+to $c_4$ and $-k_1(k_2 k_4 k_6 k_8 + k_4^2 k_5 k_6 + k_4^2 k_6^2)$ to $c_2$, breaking the
+obstruction and unlocking all five positive steady states.
+
+\section{Breaking the $(3,6,3)$ Ceiling at $m=7$}\label{sec:373}
+
+Although the subnetwork $G_8 \setminus \{r_6\}$ is capped at $3$ steady states, other
+$(3,7,3)$ quadratic zero-one networks strictly exceed Tang and Zhang's $(3,6,3)$ ceiling
+of $3$.
+
+\begin{theorem}[Four nondegenerate positive steady states in $(3,7,3)$]\label{thm:373}
+Consider the $(3,7,3)$ quadratic zero-one reaction network $G_7$ using all seven
+pairwise-distinct quadratic reactant complexes:
+\begin{align*}
+  0 &\xrightarrow{724} X_1 + X_2 + X_3, &
+  X_1 &\xrightarrow{4959} X_2 + X_3, &
+  X_2 &\xrightarrow{41} X_3, &
+  X_3 &\xrightarrow{17147} 0, \\
+  X_1 + X_2 &\xrightarrow{9} 0, &
+  X_1 + X_3 &\xrightarrow{50} X_1 + X_2 + X_3, &
+  X_2 + X_3 &\xrightarrow{55} X_1 + X_2 + X_3.
+\end{align*}
+Then $\operatorname{rank}(\mathcal{N}_{G_7}) = 3$, and the mass-action system admits
+exactly $4$ nondegenerate positive steady states $E_1, E_2, E_3, E_4 \in \R_{>0}^3$,
+of which $E_1, E_3$ are exponentially stable and $E_2, E_4$ are unstable.
+\end{theorem}
+
+\begin{proof}
+Columns $(7,6,4)$ of $\mathcal{N}_{G_7}$ form $\operatorname{diag}(1,1,-1)$, so
+$\operatorname{rank}(\mathcal{N}_{G_7}) = 3$. The mass-action equations are
+\begin{align*}
+  f_1(x) &= 724 - 4959\, x_1 - 9\, x_1 x_2 + 55\, x_2 x_3 = 0, \\
+  f_2(x) &= 724 + 4959\, x_1 - 41\, x_2 - 9\, x_1 x_2 + 50\, x_1 x_3 = 0, \\
+  f_3(x) &= 724 + 4959\, x_1 + 41\, x_2 - 17147\, x_3 = 0.
+\end{align*}
+Solving $f_3 = 0$ linearly for $x_3 = (724 + 4959 x_1 + 41 x_2)/17147$ and substituting
+into $f_1 = 0$ gives a linear equation for $x_1$, yielding the radical-free rational
+parametrization
+\[
+  x_1(x_2) = \frac{12414428 + 39820\, x_2 + 2255\, x_2^2}{85031973 - 118422\, x_2},
+  \qquad
+  x_3(x_2) = \frac{724 + 4959\, x_1(x_2) + 41\, x_2}{17147},
+\]
+which is strictly positive for all $0 < x_2 < 85031973/118422 \approx 718.042$.
+Substituting into $f_2 = 0$ produces
+\[
+  17147\, (85031973 - 118422\, x_2)^2\, f_2(x_1(x_2), x_2, x_3(x_2)) = 154323\, P_7(x_2),
+\]
+where
+\begin{multline*}
+  P_7(x_2) = 271664360\, x_2^4 - 395347128651\, x_2^3 + 194174263012093\, x_2^2 \\
+             - 34542690037985153\, x_2 + 1163792125097648488.
+\end{multline*}
+At the five integer points $q = (1, 100, 400, 520, 600) \subset (0, 718)$, $P_7(q)$
+alternates in sign as $(+, -, +, -, +)$, yielding $4$ distinct positive roots.
+Tightening to the four rational brackets in Table~\ref{tab:373} and applying sound
+rational interval arithmetic together with Lemma~\ref{lem:rh} certifies that $E_1, E_3$
+are exponentially stable and $E_2, E_4$ are unstable.
+\end{proof}
+
+\begin{table}[ht]
+\centering
+\caption{Certified positive steady states of the $(3,7,3)$ network $G_7$ at
+$\kappa = (724, 4959, 41, 17147, 9, 50, 55)$ ($\max |f_i| < 8.6 \times 10^{-247}$ in
+$250$-digit \texttt{mpmath}; brackets kernel-checked in Lean~4.36.0).}
+\label{tab:373}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}clllllc@{}}
+\toprule
+State & Rational bracket for $x_2$ & $(x_1, x_2, x_3)$ & $\det(J)$ & $a_1$ & $a_1 a_2 - a_3$ & Type \\
+\midrule
+$E_1$ & $[43, 44]$                   & $(0.23002, 43.3508, 0.21240)$ & $-2.236 \times 10^9$ & $22539.2$ & $+1.819 \times 10^{12}$ & Stable \\
+$E_2$ & $[355, 356]$                 & $(7.24625, 355.318, 2.98747)$ & $+5.138 \times 10^8$ & $25410.1$ & $+1.155 \times 10^{12}$ & Unstable \\
+$E_3$ & $[\frac{2484}{5}, \frac{4969}{10}]$ & $(22.4849, 496.870, 7.73302)$ & $-3.768 \times 10^8$ & $26821.2$ & $+8.691 \times 10^{11}$ & Stable \\
+$E_4$ & $[559, 560]$                 & $(39.5385, 559.739, 12.8153)$ & $+8.655 \times 10^8$ & $27540.5$ & $+8.062 \times 10^{11}$ & Unstable \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Computational Survey of $(3,7,3)$ and Minimality Conjecture}
+
+By Proposition~\ref{prop:bkk7}, any $(3,7,3)$ quadratic zero-one network admitting $5$
+positive steady states must employ all $7$ distinct reactant complexes in $\mathcal{M}$.
+There are $7^7 = 823{,}543$ such labeled networks; after filtering networks lacking both
+positive and negative stoichiometric entries for some species and quotienting by $S_3$
+species relabeling, exactly $96{,}004$ canonical networks remain ($87{,}077$ of which
+generically attain resultant degree at least $5$).
+
+We conducted a multi-threaded Rust search across all $96{,}004$ canonical
+$7$-distinct-reactant $(3,7,3)$ networks (as well as $300{,}000$ general $(3,7,3)$ and
+$300{,}000$ general $(3,8,3)$ networks), using a dynamic-programming alternating-sign
+margin objective on the positive isoline followed by multi-start Nelder--Mead
+optimization and strict bisection-plus-Jacobian verification. While $(3,8,3)$ readily
+yielded five distinct tristable $5$-state networks (every one of which uses all $7$
+distinct reactants plus one repeated reactant) and $(3,7,3)$ yielded $16$ distinct
+$4$-state networks (both with $7$ distinct reactants and with repeated reactants),
+\emph{zero} $(3,7,3)$ networks attained $5$ positive steady states. Together with
+Proposition~\ref{prop:bkk7} and Proposition~\ref{prop:obstruction}, this motivates the
+following sharp minimality conjecture:
+
+\begin{conjecture}[Sharp reaction thresholds for three-species quadratic zero-one networks]\label{conj:min}
+No $(3,7,3)$ quadratic zero-one reaction network admits $5$ nondegenerate positive steady
+states (hence no $(3,7,3)$ quadratic zero-one network is tristable). Equivalently,
+the maximum number of nondegenerate positive steady states in $(3,m,3)$ quadratic zero-one
+networks jumps strictly as
+\begin{align*}
+  m=5:\; &2 \text{ (1 stable)}, & m=6:\; &3 \text{ (2 stable)}, \\
+  m=7:\; &4 \text{ (2 stable)}, & m=8:\; &5 \text{ (3 stable, BKK-tight)}.
+\end{align*}
+\end{conjecture}
+
+\section{Formal Verification in Lean~4.36.0 and Independent Certification}
+
+To guarantee absolute mathematical certainty, our main results are verified by three
+completely independent verification layers:
+
+\begin{enumerate}
+  \item \textbf{Formal proof in Lean~4.36.0 (Mathlib \texttt{v4.36.0}).}
+    The library \texttt{CRNT} comprises three modules:
+    \begin{itemize}
+      \item \texttt{CRNT/Definitions.lean}: formalizes quadratic zero-one networks,
+        stoichiometric matrices, mass-action ODEs, exact $3 \times 3$ Jacobians,
+        Lemma~\ref{lem:rh} (\texttt{routh\_hurwitz\_stable} and
+        \texttt{unstable\_of\_det\_pos}), and sound rational interval arithmetic
+        (\texttt{QIv}).
+      \item \texttt{CRNT/Tristable383.lean}: proves the constructive core of
+        Theorem~\ref{thm:383} (\texttt{main\_tristable\_383}: rank $3$, positivity of
+        rates, and existence of $5$ strictly ordered nondegenerate positive steady states
+        with $3$ exponentially stable and $2$ unstable) and the key sign impossibility
+        $\neg(c_4 < 0 \wedge c_2 < 0)$ of Proposition~\ref{prop:obstruction}
+        (\texttt{obstruction\_k6\_zero}).
+      \item \texttt{CRNT/FourStates373.lean}: proves the constructive core of
+        Theorem~\ref{thm:373} (\texttt{main\_four\_states\_373}: rank $3$, positivity of
+        rates, and existence of $4$ strictly ordered nondegenerate positive steady states
+        with $2$ exponentially stable and $2$ unstable).
+    \end{itemize}
+    The entire development compiles cleanly with \texttt{lake build} with zero
+    \texttt{sorry}, zero \texttt{admit}, zero \texttt{native\_decide}, and zero custom
+    axioms. Running \texttt{\#print axioms} confirms that every theorem depends solely
+    on the three standard Lean axioms \texttt{[propext, Classical.choice, Quot.sound]}.
+    Completeness of the root counts ($\le 5$ for $G_8$ and $\le 4$ for $G_7$) follows
+    from the polynomial degrees $\deg P = 5$ and $\deg P_7 = 4$ (and is independently
+    certified homotopy-free by \texttt{pandsysroots}), while Proposition~\ref{prop:bkk7}
+    (BKK mixed-volume bound) and Descartes' rule of signs remain paper arguments.
+
+  \item \textbf{Independent homotopy-free Rust certification (\texttt{pandsysroots} + \texttt{pandroots}).}
+    A standalone Rust binary directly solves the three-dimensional polynomial systems
+    $f_1 = f_2 = f_3 = 0$ using \texttt{pandsysroots~0.34.0} (simultaneous contraction
+    rectangles, no homotopy continuation) and cross-checks the reduced univariate
+    polynomials via \texttt{pandroots~0.31.0}. For $G_8$ it returns
+    \texttt{complete = true}, \texttt{certified = 5}, \texttt{bound = 5} with box radii
+    $\le 8.61 \times 10^{-13}$ and univariate agreement $\le 2.66 \times 10^{-15}$; for
+    $G_7$ it returns \texttt{complete = true}, \texttt{certified = 4}, \texttt{bound = 4}
+    with box radii $\le 1.66 \times 10^{-9}$ and univariate agreement $\le 6.48 \times 10^{-12}$.
+
+  \item \textbf{$250$-decimal-place \texttt{mpmath} audit.}
+    The script \texttt{verify\_250dps.py} verifies all steady-state coordinates, ODE
+    residuals ($< 1.2 \times 10^{-248}$ for $G_8$ and $< 8.6 \times 10^{-247}$ for $G_7$),
+    Jacobian eigenvalues, and exact rational IVT sign sequences at $250$-digit precision.
+\end{enumerate}
+
+\begin{thebibliography}{10}
+
+\bibitem{Bernstein1975}
+D.~N. Bernstein, \emph{The number of roots of a system of equations},
+Funct. Anal. Appl. \textbf{9} (1975), no.~3, 183--185.
+
+\bibitem{Feliu2023}
+E.~Feliu, N.~Kaihnsa, T.~de Wolff, and O.~Yuruk,
+\emph{Parameter region for multistationarity in $n$-site phosphorylation networks},
+SIAM J. Appl. Dyn. Syst. \textbf{22} (2023), no.~3, 2024--2053,
+\texttt{arXiv:2206.08908}.
+
+\bibitem{Flockerzi2014}
+D.~Flockerzi, K.~Holstein, and C.~Conradi,
+\emph{$N$-site phosphorylation systems with $2N-1$ steady states},
+Bull. Math. Biol. \textbf{76} (2014), no.~8, 1892--1916,
+\texttt{arXiv:1312.4774}.
+
+\bibitem{JiaoTang2026}
+Y.~Jiao and X.~Tang,
+\emph{Determining the equivalence of small zero-one reaction networks},
+preprint (2025, rev. Jan. 2026), \texttt{arXiv:2503.00008}.
+
+\bibitem{JiaoTangZeng2025}
+Y.~Jiao, X.~Tang, and X.~Zeng,
+\emph{Multistability of small zero-one reaction networks},
+J. Math. Biol. \textbf{91} (2025), no.~6, 82,
+\texttt{arXiv:2406.11586}.
+
+\bibitem{KaihnsaTelek2024}
+N.~Kaihnsa and M.~L. Telek,
+\emph{Connectivity of parameter regions of multistationarity for multisite phosphorylation networks},
+preprint (2024), \texttt{arXiv:2403.16556}.
+
+\bibitem{Peng2026}
+B.~Peng,
+\emph{Bistability with equal and independent removal in small bimolecular networks},
+preprint (Oct. 2026), \texttt{arXiv:2610.32739}.
+
+\bibitem{TangZhang2026}
+X.~Tang and J.~Zhang,
+\emph{The ubiquity of three steady states: Minimal multistable zero-one reaction networks},
+preprint (Aug. 2026), \texttt{arXiv:2608.01116}.
+
+\bibitem{WangSontag2008}
+L.~Wang and E.~D. Sontag,
+\emph{On the number of steady states in a multiple futile cycle},
+J. Math. Biol. \textbf{57} (2008), no.~1, 29--52.
+
+\end{thebibliography}
+
+\end{document}

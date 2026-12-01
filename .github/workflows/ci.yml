@@ -1,0 +1,71 @@
+name: CRNT Formal & Computational Verification CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  lean4:
+    name: Lean 4.36.0 Build & Axiom Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+      - name: Fetch Mathlib cache and build
+        working-directory: lean
+        run: |
+          lake exe cache get
+          lake build
+          lake env lean CheckAxioms.lean
+      - name: Audit forbidden keywords
+        working-directory: lean
+        run: |
+          if grep -rnE "\b(sorry|admit|native_decide|axiom|unsafe|partial)\b" CRNT CRNT.lean; then
+            echo "Forbidden keyword detected!"
+            exit 1
+          fi
+          echo "Audit passed: zero forbidden keywords."
+
+  rust-certifier:
+    name: Independent Rust Certifier (pandsysroots + pandroots)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run Rust certifier
+        working-directory: rust-certifier
+        run: cargo run --release
+
+  python-250dps:
+    name: 250-Digit mpmath Verification
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies and verify
+        run: |
+          pip install mpmath numpy scipy sympy
+          python3 verify_250dps.py
+
+  latex-paper:
+    name: Pure 7-bit ASCII Check & Tectonic PDF Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify pure 7-bit ASCII LaTeX
+        run: |
+          python3 -c '
+          data = open("paper/crnt_zero_one_tristability.tex", "rb").read()
+          assert all(b < 128 for b in data), "Non-ASCII byte found!"
+          print("Pure 7-bit ASCII verified.")
+          '
+      - uses: wtfjoke/setup-tectonic@v3
+      - name: Compile PDF
+        working-directory: paper
+        run: tectonic crnt_zero_one_tristability.tex
