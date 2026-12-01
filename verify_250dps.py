@@ -134,106 +134,68 @@ num_g2, den_g2 = sp.fraction(g2_sub)
 P7 = sp.Poly(sp.expand(num_g2), x2s)
 print("Degree of P7(x2) for (3, 7, 3) 7-distinct-reactant network:", P7.degree())
 
-# Optimize small exact integers for this RADICAL-FREE (3, 7, 3) 4-root network!
-def check_7(k):
-    a1,a2,a3,a4,a5,a6,a7 = [float(v) for v in k]
-    # x1(x2) = (a1*a4 + a1*a7*x2 + a3*a7*x2^2) / (a2*a4 + (a4*a5 - a2*a7)*x2)
-    # Wait: plug into P7!
-    sub = {s1:a1, s2:a2, s3:a3, s4:a4, s5:a5, s6:a6, s7:a7}
-    cs = [float(c.subs(sub)) for c in P7.all_coeffs()]
-    if abs(cs[0]) < 1e-18: return False, 0.0
-    rts = np.roots(cs)
-    real_pos = sorted([r.real for r in rts if abs(r.imag) < 1e-8 and r.real > 0])
-    valid = []
-    for y in real_pos:
-        den = a2*a4 + (a4*a5 - a2*a7)*y
-        if den > 1e-12:
-            x = (a1*a4 + a1*a7*y + a3*a7*y*y) / den
-            z = (a1 + a2*x + a3*y) / a4
-            if x > 0 and z > 0:
-                valid.append(y)
-    if len(valid) < 4: return False, 0.0
-    gaps = [valid[i+1]/valid[i] - 1.0 for i in range(len(valid)-1)]
-    return True, min(gaps)
+# Exact published integer rate constants for G_7 (Theorem 4.1)
+k7_exact = [724, 4959, 41, 17147, 9, 50, 55]
+sub7 = dict(zip((s1, s2, s3, s4, s5, s6, s7), k7_exact))
+ic7 = [int(c.subs(sub7)) for c in P7.all_coeffs()]
+g7 = math.gcd(*[abs(v) for v in ic7])
+ic7_red = [v // g7 for v in ic7]
+if ic7_red[0] < 0:
+    ic7_red = [-v for v in ic7_red]
+assert ic7_red == [271664360, -395347128651, 194174263012093, -34542690037985153, 1163792125097648488]
 
-# Lambdify P7 coeffs for speed!
-c7_fns = [sp.lambdify((s1,s2,s3,s4,s5,s6,s7), c, "numpy") for c in P7.all_coeffs()]
-def check_7_fast(k):
-    a1,a2,a3,a4,a5,a6,a7 = [float(v) for v in k]
-    cs = [fn(a1,a2,a3,a4,a5,a6,a7) for fn in c7_fns]
-    if abs(cs[0]) < 1e-25: return 0, 0.0
-    rts = np.roots(cs)
-    valid = []
-    for r in rts:
-        if abs(r.imag) < 1e-7 * max(1.0, abs(r.real)) and r.real > 0:
-            y = r.real
-            den = a2*a4 + (a4*a5 - a2*a7)*y
-            if den > 1e-15:
-                x = (a1*a4 + a1*a7*y + a3*a7*y*y) / den
-                if x > 0: valid.append(y)
-    valid.sort()
-    if len(valid) < 4: return len(valid), 0.0
-    gaps = [valid[i+1]/valid[i] - 1.0 for i in range(len(valid)-1)]
-    return len(valid), min(gaps)
+print("\nExact integer (3,7,3) rate constants:", k7_exact)
+print("Exact reduced P7(x2) integer coeffs:", ic7_red)
 
-k7_init = np.array([1.0, 975.6603, 6.868609e-3, 199.0912, 4.485081e-2, 1.404049e-2, 1.760332e-2])
-print("Initial (3,7,3) hit:", check_7_fast(k7_init))
+# Exact rational IVT sign-alternation check (zero floating-point error!)
+q7_pts = [Fraction(1), Fraction(100), Fraction(400), Fraction(520), Fraction(600)]
+print("\nExact rational IVT sign-alternation check for G_7:")
+prev_s = 0
+for q in q7_pts:
+    a1, a2, a3, a4, a5, a6, a7 = [Fraction(v) for v in k7_exact]
+    den = a2 * a4 + (a4 * a5 - a2 * a7) * q
+    x1q = (a1 * a4 + a1 * a7 * q + a3 * a7 * q * q) / den
+    x3q = (a1 + a2 * x1q + a3 * q) / a4
+    assert den > 0 and x1q > 0 and x3q > 0
+    val = sum(Fraction(c) * (q ** (4 - i)) for i, c in enumerate(ic7_red))
+    sgn = 1 if val > 0 else -1
+    if prev_s != 0:
+        assert sgn == -prev_s
+    prev_s = sgn
+    print(f"  q = {str(q):>4}: den>0, x1>0, x3>0, P7(q) = {float(val):+.6e} (sign = {'+' if sgn > 0 else '-'})")
 
-def obj7(lk):
-    k = np.exp(lk)
-    nr, mg = check_7_fast(k)
-    sp_v = np.max(lk) - np.min(lk)
-    if nr < 4: return 100.0 + sp_v
-    return sp_v + max(0.0, 0.25 - mg) * 60.0
-
-r7 = minimize(obj7, np.log(k7_init), method="Nelder-Mead", options={"maxiter": 8000})
-k7c = np.exp(r7.x); k7c = k7c / k7c.min()
-print("Compact (3,7,3) float k:", np.round(k7c, 3), "max/min =", round(k7c.max(), 2), "res:", check_7_fast(k7c))
-
-best_k7i = None
-for sc in np.linspace(0.5, 10.0, 96):
-    ki = np.maximum(1, np.round(k7c * sc)).astype(int)
-    nr, mg = check_7_fast(ki)
-    if nr >= 4 and mg > 0.1:
-        if best_k7i is None or max(ki) < max(best_k7i):
-            best_k7i = [int(v) for v in ki]
-            print(f"  (3,7,3) INT HIT (max={max(ki)}, nr={nr}, gap={mg:.3f}): {best_k7i}")
-
-# 250-digit mpmath verification of best_k7i!
-if best_k7i is not None:
-    sub7 = dict(zip((s1,s2,s3,s4,s5,s6,s7), best_k7i))
-    ic7 = [int(c.subs(sub7)) for c in P7.all_coeffs()]
-    g7 = math.gcd(*[abs(v) for v in ic7])
-    ic7_red = [v // g7 for v in ic7]
-    print("\nExact integer (3,7,3) rate constants:", best_k7i)
-    print("Exact reduced P7(x2) integer coeffs:", ic7_red)
-    m1,m2,m3,m4,m5,m6,m7 = [mp.mpf(v) for v in best_k7i]
-    rts7 = mp.polyroots([mp.mpf(v) for v in ic7_red], maxsteps=500, extraprec=120)
-    pos7 = sorted([mp.re(r) for r in rts7 if abs(mp.im(r)) < mp.mpf("1e-200") and mp.re(r) > 0])
-    valid7 = []
-    for x2 in pos7:
-        den = m2*m4 + (m4*m5 - m2*m7)*x2
-        if den > 0:
-            x1 = (m1*m4 + m1*m7*x2 + m3*m7*x2*x2) / den
-            x3 = (m1 + m2*x1 + m3*x2) / m4
-            if x1 > 0 and x3 > 0:
-                valid7.append((x1, x2, x3))
-    print(f"250-digit certified positive steady states for (3,7,3): {len(valid7)}")
-    st7 = 0
-    for idx, (x1, x2, x3) in enumerate(valid7):
-        f1 = m1 - m2*x1 - m5*x1*x2 + m7*x2*x3
-        f2 = m1 + m2*x1 - m3*x2 - m5*x1*x2 + m6*x1*x3
-        f3 = m1 + m2*x1 + m3*x2 - m4*x3
-        rmax = max(abs(f1), abs(f2), abs(f3))
-        assert rmax < mp.mpf("1e-245")
-        J = mp.matrix([
-            [-m2 - m5*x2, -m5*x1 + m7*x3, m7*x2],
-            [m2 - m5*x2 + m6*x3, -m3 - m5*x1, m6*x1],
-            [m2, m3, -m4],
-        ])
-        detJ = mp.det(J)
-        eigs = mp.eig(J, left=False, right=False)
-        is_s = all(mp.re(e) < 0 for e in eigs)
-        if is_s: st7 += 1
-        print(f"  E{idx+1}: x=({mp.nstr(x1,16)}, {mp.nstr(x2,16)}, {mp.nstr(x3,16)}) max|f|={mp.nstr(rmax,4)} detJ={mp.nstr(detJ,7)} stable={is_s}")
-    print(f"==> PART 2 PASSED 100%: (3,7,3) 7-distinct-reactant network has {len(valid7)} positive steady states, {st7} stable!")
+# 250-digit mpmath verification of k7_exact
+m1, m2, m3, m4, m5, m6, m7 = [mp.mpf(v) for v in k7_exact]
+rts7 = mp.polyroots([mp.mpf(v) for v in ic7_red], maxsteps=500, extraprec=120)
+pos7 = sorted([mp.re(r) for r in rts7 if abs(mp.im(r)) < mp.mpf("1e-200") and mp.re(r) > 0])
+valid7 = []
+for x2 in pos7:
+    den = m2 * m4 + (m4 * m5 - m2 * m7) * x2
+    if den > 0:
+        x1 = (m1 * m4 + m1 * m7 * x2 + m3 * m7 * x2 * x2) / den
+        x3 = (m1 + m2 * x1 + m3 * x2) / m4
+        if x1 > 0 and x3 > 0:
+            valid7.append((x1, x2, x3))
+assert len(valid7) == 4
+print(f"\n250-digit certified positive steady states for (3,7,3): {len(valid7)}")
+st7 = 0
+for idx, (x1, x2, x3) in enumerate(valid7):
+    f1 = m1 - m2 * x1 - m5 * x1 * x2 + m7 * x2 * x3
+    f2 = m1 + m2 * x1 - m3 * x2 - m5 * x1 * x2 + m6 * x1 * x3
+    f3 = m1 + m2 * x1 + m3 * x2 - m4 * x3
+    rmax = max(abs(f1), abs(f2), abs(f3))
+    assert rmax < mp.mpf("1e-245")
+    J = mp.matrix([
+        [-m2 - m5 * x2, -m5 * x1 + m7 * x3, m7 * x2],
+        [m2 - m5 * x2 + m6 * x3, -m3 - m5 * x1, m6 * x1],
+        [m2, m3, -m4],
+    ])
+    detJ = mp.det(J)
+    eigs = mp.eig(J, left=False, right=False)
+    is_s = all(mp.re(e) < 0 for e in eigs)
+    if is_s:
+        st7 += 1
+    assert is_s == (idx in (0, 2))
+    print(f"  E{idx+1}: x=({mp.nstr(x1,16)}, {mp.nstr(x2,16)}, {mp.nstr(x3,16)}) max|f|={mp.nstr(rmax,4)} detJ={mp.nstr(detJ,7)} stable={is_s}")
+assert st7 == 2
+print(f"==> PART 2 PASSED 100%: (3,7,3) 7-distinct-reactant network has {len(valid7)} positive steady states, {st7} stable!")
