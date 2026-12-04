@@ -1,5 +1,8 @@
 import CRNT
 
+#print axioms CRNT.hasFDerivAt_massActionRHS
+#print axioms CRNT.fderiv_massActionRHS
+#print axioms CRNT.fderivMatrix_eq_jacobian
 #print axioms CRNT.routh_hurwitz_stable
 #print axioms CRNT.unstable_of_det_pos
 #print axioms CRNT.Tristable383.stoichMatrix_net383_rank

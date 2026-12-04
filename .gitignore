@@ -1,5 +1,6 @@
 /rust-certifier/target
 /lean/.lake
+search/
 *.aux
 *.log
 *.out

@@ -333,7 +333,7 @@ theorem exists_E1_stable :
   have hrh : 0 < rhA1 (jacobian net383 rates383 (state383 y)) * rhA2 (jacobian net383 rates383 (state383 y)) -
       rhA3 (jacobian net383 rates383 (state383 y)) :=
     QIv.pos_of_lo_pos hsound.2.2.2 (by norm_num [mkJacBox383, QIv.const, QIv.neg, QIv.add, QIv.sub, QIv.mul])
-  have ⟨hnd, hst⟩ := routh_hurwitz_stable _ ha1 ha3 hrh
+  have ⟨hnd, hst⟩ := isNondegenerate_and_expStable_of_jacobian (routh_hurwitz_stable _ ha1 ha3 hrh)
   exact ⟨y, hy, hss, hnd, hst⟩
 
 theorem exists_E2_unstable :
@@ -359,7 +359,7 @@ theorem exists_E2_unstable :
   have hsound := jacBox383_sound hx1 hy hx3
   have hdet : 0 < (jacobian net383 rates383 (state383 y)).det :=
     QIv.pos_of_lo_pos hsound.2.2.1 (by norm_num [mkJacBox383, QIv.const, QIv.neg, QIv.add, QIv.sub, QIv.mul])
-  have ⟨hnd, hun⟩ := unstable_of_det_pos _ hdet
+  have ⟨hnd, hun⟩ := isNondegenerate_and_unstable_of_jacobian (unstable_of_det_pos _ hdet)
   exact ⟨y, hy, hss, hnd, hun⟩
 
 theorem exists_E3_stable :
@@ -390,7 +390,7 @@ theorem exists_E3_stable :
   have hrh : 0 < rhA1 (jacobian net383 rates383 (state383 y)) * rhA2 (jacobian net383 rates383 (state383 y)) -
       rhA3 (jacobian net383 rates383 (state383 y)) :=
     QIv.pos_of_lo_pos hsound.2.2.2 (by norm_num [mkJacBox383, QIv.const, QIv.neg, QIv.add, QIv.sub, QIv.mul])
-  have ⟨hnd, hst⟩ := routh_hurwitz_stable _ ha1 ha3 hrh
+  have ⟨hnd, hst⟩ := isNondegenerate_and_expStable_of_jacobian (routh_hurwitz_stable _ ha1 ha3 hrh)
   exact ⟨y, hy, hss, hnd, hst⟩
 
 theorem exists_E4_unstable :
@@ -416,7 +416,7 @@ theorem exists_E4_unstable :
   have hsound := jacBox383_sound hx1 hy hx3
   have hdet : 0 < (jacobian net383 rates383 (state383 y)).det :=
     QIv.pos_of_lo_pos hsound.2.2.1 (by norm_num [mkJacBox383, QIv.const, QIv.neg, QIv.add, QIv.sub, QIv.mul])
-  have ⟨hnd, hun⟩ := unstable_of_det_pos _ hdet
+  have ⟨hnd, hun⟩ := isNondegenerate_and_unstable_of_jacobian (unstable_of_det_pos _ hdet)
   exact ⟨y, hy, hss, hnd, hun⟩
 
 theorem exists_E5_stable :
@@ -447,19 +447,78 @@ theorem exists_E5_stable :
   have hrh : 0 < rhA1 (jacobian net383 rates383 (state383 y)) * rhA2 (jacobian net383 rates383 (state383 y)) -
       rhA3 (jacobian net383 rates383 (state383 y)) :=
     QIv.pos_of_lo_pos hsound.2.2.2 (by norm_num [mkJacBox383, QIv.const, QIv.neg, QIv.add, QIv.sub, QIv.mul])
-  have ⟨hnd, hst⟩ := routh_hurwitz_stable _ ha1 ha3 hrh
+  have ⟨hnd, hst⟩ := isNondegenerate_and_expStable_of_jacobian (routh_hurwitz_stable _ ha1 ha3 hrh)
   exact ⟨y, hy, hss, hnd, hst⟩
+
+/-- Converse elimination for `net383` at `rates383`: EVERY positive steady state `x` has
+    `den383 (x 1) ≠ 0`, `x = state383 (x 1)`, and `P383 (x 1) = 0`. -/
+lemma steady_state_elim_383 (x : Fin 3 → ℝ) (hss : IsPosSteadyState net383 rates383 x) :
+    den383 (x 1) ≠ 0 ∧ x = state383 (x 1) ∧ P383 (x 1) = 0 := by
+  have hx1 : 0 < x 1 := hss.1 1
+  have hf1 : 6 - 335 * x 0 * x 1 + 21 * x 1 * x 2 = 0 := by
+    have h := hss.2 0; rw [rhs383_0] at h; exact h
+  have hf2 : x 0 - 7 * x 1 + 150 * x 2 - 219 * x 0 * x 1 = 0 := by
+    have h := hss.2 1; rw [rhs383_1] at h; exact h
+  have hf3 : x 0 - 150 * x 2 + 335 * x 0 * x 1 - 225 * x 0 * x 2 = 0 := by
+    have h := hss.2 2; rw [rhs383_2] at h; exact h
+  have heq_x2 : den383 (x 1) * x 2 = 2345 * x 1 ^ 2 + 1314 * x 1 - 6 := by
+    unfold den383
+    linear_combination (1 - 219 * x 1) * hf1 + (335 * x 1) * hf2
+  have hden_ne : den383 (x 1) ≠ 0 := by
+    intro hden0
+    have hlin0 : 50271 - 4599 * x 1 = 0 :=
+      (mul_eq_zero.mp hden0).resolve_left (ne_of_gt hx1)
+    have hrhs0 : 2345 * x 1 ^ 2 + 1314 * x 1 - 6 = 0 := by
+      rw [← heq_x2, hden0]; ring
+    nlinarith
+  have hx2_eq : x 2 = x3_383 (x 1) := by
+    unfold x3_383
+    rw [eq_div_iff hden_ne]
+    linarith
+  have hx0_mul : den383 (x 1) * x 0 = 900 + 147 * x 1 ^ 2 := by
+    have hmul : 335 * (den383 (x 1) * x 0 - (900 + 147 * x 1 ^ 2)) = 0 := by
+      have heq' : x 1 * (50271 - 4599 * x 1) * x 2 = 2345 * x 1 ^ 2 + 1314 * x 1 - 6 := heq_x2
+      unfold den383
+      linear_combination -(50271 - 4599 * x 1) * hf1 + 21 * heq'
+    linarith
+  have hx0_eq : x 0 = x1_383 (x 1) := by
+    unfold x1_383
+    rw [eq_div_iff hden_ne]
+    linarith
+  have hx_eq : x = state383 (x 1) := by
+    funext i
+    fin_cases i
+    · exact hx0_eq
+    · rfl
+    · exact hx2_eq
+  have hP : P383 (x 1) = 0 := by
+    have h13 : (den383 (x 1) * x 0) * (den383 (x 1) * x 2) =
+        (900 + 147 * x 1 ^ 2) * (2345 * x 1 ^ 2 + 1314 * x 1 - 6) := by
+      rw [hx0_mul, heq_x2]
+    have h9 : 9 * P383 (x 1) = 0 := by
+      have hd : den383 (x 1) = x 1 * (50271 - 4599 * x 1) := rfl
+      unfold P383
+      linear_combination -den383 (x 1) ^ 2 * hf3 +
+        (1 + 335 * x 1) * den383 (x 1) * hx0_mul -
+        150 * den383 (x 1) * heq_x2 -
+        225 * h13 +
+        ((900 + 147 * x 1 ^ 2) * (1 + 335 * x 1) -
+          150 * (2345 * x 1 ^ 2 + 1314 * x 1 - 6)) * hd
+    linarith
+  exact ⟨hden_ne, hx_eq, hP⟩
 
 /-- MAIN THEOREM 1 (BKK-tight tristability in (3, 8, 3) quadratic zero-one networks):
     There exists a full-dimensional (3, 8, 3) quadratic zero-one reaction network with strictly
-    positive integer rate constants admitting 5 pairwise-distinct nondegenerate positive steady
-    states (matching the BKK upper bound of 5), of which 3 are exponentially stable and 2 are unstable. -/
+    positive integer rate constants admitting **exact** 5 pairwise-distinct nondegenerate positive
+    steady states (matching the BKK upper bound of 5, with completeness proved in Lean), of which
+    3 are exponentially stable and 2 are unstable with respect to Mathlib's `fderiv`. -/
 theorem main_tristable_383 :
     (stoichMatrix net383).rank = 3 ∧
     (∀ j : Fin 8, 0 < rates383 j) ∧
     ∃ E : Fin 5 → (Fin 3 → ℝ),
       (∀ a b : Fin 5, a < b → E a 1 < E b 1) ∧
       (∀ i : Fin 5, IsPosSteadyState net383 rates383 (E i)) ∧
+      (∀ x : Fin 3 → ℝ, IsPosSteadyState net383 rates383 x → ∃ i : Fin 5, x = E i) ∧
       (∀ i : Fin 5, IsNondegenerate net383 rates383 (E i)) ∧
       IsExpStable net383 rates383 (E 0) ∧
       IsUnstable net383 rates383 (E 1) ∧
@@ -485,7 +544,7 @@ theorem main_tristable_383 :
     | 2 => state383 y3
     | 3 => state383 y4
     | 4 => state383 y5
-  refine ⟨stoichMatrix_net383_rank, rates383_pos, E, ?_, ?_, ?_, hst1, hun2, hst3, hun4, hst5⟩
+  refine ⟨stoichMatrix_net383_rank, rates383_pos, E, ?_, ?_, ?_, ?_, hst1, hun2, hst3, hun4, hst5⟩
   · intro a b hab
     fin_cases a <;> fin_cases b <;>
       first
@@ -498,6 +557,33 @@ theorem main_tristable_383 :
     · exact hss3
     · exact hss4
     · exact hss5
+  · intro x hssx
+    have ⟨_, hxeq, hPx⟩ := steady_state_elim_383 x hssx
+    have hP1 : P383 y1 = 0 := (steady_state_elim_383 (state383 y1) hss1).2.2
+    have hP2 : P383 y2 = 0 := (steady_state_elim_383 (state383 y2) hss2).2.2
+    have hP3 : P383 y3 = 0 := (steady_state_elim_383 (state383 y3) hss3).2.2
+    have hP4 : P383 y4 = 0 := (steady_state_elim_383 (state383 y4) hss4).2.2
+    have hP5 : P383 y5 = 0 := (steady_state_elim_383 (state383 y5) hss5).2.2
+    have hmem := quintic_five_roots_exhaust
+      (a5 := 25164195) (a4 := -446117413) (a3 := 2022114507)
+      (a2 := -529483350) (a1 := 19510800) (a0 := -135000)
+      (r1 := y1) (r2 := y2) (r3 := y3) (r4 := y4) (r5 := y5) (y := x 1)
+      (by norm_num)
+      (ne_of_lt h12) (ne_of_lt (by linarith)) (ne_of_lt (by linarith)) (ne_of_lt (by linarith))
+      (ne_of_lt h23) (ne_of_lt (by linarith)) (ne_of_lt (by linarith))
+      (ne_of_lt h34) (ne_of_lt (by linarith)) (ne_of_lt h45)
+      (by unfold P383 at hP1; linarith)
+      (by unfold P383 at hP2; linarith)
+      (by unfold P383 at hP3; linarith)
+      (by unfold P383 at hP4; linarith)
+      (by unfold P383 at hP5; linarith)
+      (by unfold P383 at hPx; linarith)
+    rcases hmem with rfl | rfl | rfl | rfl | rfl
+    · exact ⟨0, hxeq⟩
+    · exact ⟨1, hxeq⟩
+    · exact ⟨2, hxeq⟩
+    · exact ⟨3, hxeq⟩
+    · exact ⟨4, hxeq⟩
   · intro i
     fin_cases i
     · exact hnd1
@@ -529,42 +615,6 @@ theorem obstruction_k6_zero {k1 k2 k3 k4 k5 k7 k8 : ℝ}
     nlinarith [mul_pos hk2 hk8]
   have hpos2 : 0 < k3 * k4 * k5 * k7 := by positivity
   linarith
-
-/-- Any cubic `d3*x^3 + d2*x^2 + d1*x + d0` vanishing at four pairwise-distinct real points
-    must have all four coefficients equal to zero (purely algebraic Vandermonde elimination). -/
-lemma cubic_four_roots_zero {d3 d2 d1 d0 r1 r2 r3 r4 : ℝ}
-    (h12 : r1 ≠ r2) (h13 : r1 ≠ r3) (h14 : r1 ≠ r4)
-    (h23 : r2 ≠ r3) (h24 : r2 ≠ r4) (h34 : r3 ≠ r4)
-    (hp1 : d3 * r1 ^ 3 + d2 * r1 ^ 2 + d1 * r1 + d0 = 0)
-    (hp2 : d3 * r2 ^ 3 + d2 * r2 ^ 2 + d1 * r2 + d0 = 0)
-    (hp3 : d3 * r3 ^ 3 + d2 * r3 ^ 2 + d1 * r3 + d0 = 0)
-    (hp4 : d3 * r4 ^ 3 + d2 * r4 ^ 2 + d1 * r4 + d0 = 0) :
-    d3 = 0 ∧ d2 = 0 ∧ d1 = 0 ∧ d0 = 0 := by
-  have hq2 : d3 * (r2 ^ 2 + r2 * r1 + r1 ^ 2) + d2 * (r2 + r1) + d1 = 0 := by
-    have hdiff : (r2 - r1) * (d3 * (r2 ^ 2 + r2 * r1 + r1 ^ 2) + d2 * (r2 + r1) + d1) = 0 := by
-      linarith [hp1, hp2]
-    exact (mul_eq_zero.mp hdiff).resolve_left (sub_ne_zero.mpr h12.symm)
-  have hq3 : d3 * (r3 ^ 2 + r3 * r1 + r1 ^ 2) + d2 * (r3 + r1) + d1 = 0 := by
-    have hdiff : (r3 - r1) * (d3 * (r3 ^ 2 + r3 * r1 + r1 ^ 2) + d2 * (r3 + r1) + d1) = 0 := by
-      linarith [hp1, hp3]
-    exact (mul_eq_zero.mp hdiff).resolve_left (sub_ne_zero.mpr h13.symm)
-  have hq4 : d3 * (r4 ^ 2 + r4 * r1 + r1 ^ 2) + d2 * (r4 + r1) + d1 = 0 := by
-    have hdiff : (r4 - r1) * (d3 * (r4 ^ 2 + r4 * r1 + r1 ^ 2) + d2 * (r4 + r1) + d1) = 0 := by
-      linarith [hp1, hp4]
-    exact (mul_eq_zero.mp hdiff).resolve_left (sub_ne_zero.mpr h14.symm)
-  have hl3 : d3 * (r3 + r2 + r1) + d2 = 0 := by
-    have hdiff : (r3 - r2) * (d3 * (r3 + r2 + r1) + d2) = 0 := by linarith [hq2, hq3]
-    exact (mul_eq_zero.mp hdiff).resolve_left (sub_ne_zero.mpr h23.symm)
-  have hl4 : d3 * (r4 + r2 + r1) + d2 = 0 := by
-    have hdiff : (r4 - r2) * (d3 * (r4 + r2 + r1) + d2) = 0 := by linarith [hq2, hq4]
-    exact (mul_eq_zero.mp hdiff).resolve_left (sub_ne_zero.mpr h24.symm)
-  have hd3 : d3 = 0 := by
-    have hdiff : (r4 - r3) * d3 = 0 := by linarith [hl3, hl4]
-    exact (mul_eq_zero.mp hdiff).resolve_left (sub_ne_zero.mpr h34.symm)
-  have hd2 : d2 = 0 := by rw [hd3] at hl3; linarith
-  have hd1 : d1 = 0 := by rw [hd3, hd2] at hq2; linarith
-  have hd0 : d0 = 0 := by rw [hd3, hd2, hd1] at hp1; linarith
-  exact ⟨hd3, hd2, hd1, hd0⟩
 
 /-- **Elementary Vieta Lemma (no Descartes' rule required):**
     If a degree-5 real polynomial `c5*x^5 + c4*x^4 + c3*x^3 + c2*x^2 + c1*x + c0`

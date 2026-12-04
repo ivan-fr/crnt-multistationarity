@@ -1,7 +1,13 @@
 import Mathlib.Data.Matrix.Basic
 import Mathlib.LinearAlgebra.Matrix.Determinant.Basic
 import Mathlib.LinearAlgebra.Matrix.Rank
+import Mathlib.LinearAlgebra.Matrix.ToLin
 import Mathlib.Analysis.Complex.Basic
+import Mathlib.Analysis.Calculus.FDeriv.Basic
+import Mathlib.Analysis.Calculus.FDeriv.Mul
+import Mathlib.Analysis.Calculus.FDeriv.Pow
+import Mathlib.Analysis.Calculus.FDeriv.Add
+import Mathlib.Analysis.Calculus.FDeriv.Pi
 import Mathlib.Topology.Order.IntermediateValue
 import Mathlib.Tactic
 
@@ -37,28 +43,145 @@ def dMonomial {m : ℕ} (G : ZeroOneQuadNetwork m) (j : Fin m) (k : Fin 3) (x : 
   | ⟨1, _⟩ => x 0 ^ G.reactant j 0 * ((G.reactant j 1 : ℝ) * x 1 ^ (G.reactant j 1 - 1)) * x 2 ^ G.reactant j 2
   | ⟨2, _⟩ => x 0 ^ G.reactant j 0 * x 1 ^ G.reactant j 1 * ((G.reactant j 2 : ℝ) * x 2 ^ (G.reactant j 2 - 1))
 
-/-- Exact 3 × 3 Jacobian matrix Jac_f(κ, x) of the mass-action vector field. -/
+/-- Exact 3 × 3 Jacobian matrix Jac_f(κ, x) of the mass-action vector field (explicit formula). -/
 def jacobian {m : ℕ} (G : ZeroOneQuadNetwork m) (κ : Fin m → ℝ) (x : Fin 3 → ℝ) :
     Matrix (Fin 3) (Fin 3) ℝ :=
   fun i k => ∑ j : Fin m, stoichMatrix G i j * κ j * dMonomial G j k x
+
+/-- Coordinate projection `(Fin 3 → ℝ) →L[ℝ] ℝ`. -/
+abbrev coordProj (k : Fin 3) : (Fin 3 → ℝ) →L[ℝ] ℝ :=
+  ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin 3 => ℝ) k
+
+/-- Exact 3 × 3 Jacobian as a continuous linear map `(Fin 3 → ℝ) →L[ℝ] (Fin 3 → ℝ)`. -/
+def jacobianCLM {m : ℕ} (G : ZeroOneQuadNetwork m) (κ : Fin m → ℝ) (x : Fin 3 → ℝ) :
+    (Fin 3 → ℝ) →L[ℝ] (Fin 3 → ℝ) :=
+  ContinuousLinearMap.pi fun i => ∑ k : Fin 3, jacobian G κ x i k • coordProj k
+
+/-- Exact 3 × 3 matrix of Mathlib's Fréchet derivative `fderiv ℝ (massActionRHS G κ) x`
+    in the standard basis of `Fin 3 → ℝ`. -/
+noncomputable def fderivMatrix {m : ℕ} (G : ZeroOneQuadNetwork m) (κ : Fin m → ℝ)
+    (x : Fin 3 → ℝ) : Matrix (Fin 3) (Fin 3) ℝ :=
+  LinearMap.toMatrix' (fderiv ℝ (massActionRHS G κ) x).toLinearMap
+
+/-- Fréchet derivative of a single mass-action monomial `x ↦ x^{μ_j}` on `Fin 3 → ℝ`. -/
+lemma hasFDerivAt_monomial {m : ℕ} (G : ZeroOneQuadNetwork m) (j : Fin m) (x : Fin 3 → ℝ) :
+    HasFDerivAt (monomial G j)
+      (∑ k : Fin 3, dMonomial G j k x • coordProj k) x := by
+  have h0 : HasFDerivAt (fun y : Fin 3 → ℝ => y 0 ^ G.reactant j 0)
+      (((G.reactant j 0 : ℕ) • x 0 ^ (G.reactant j 0 - 1)) • coordProj 0) x :=
+    (hasFDerivAt_apply (0 : Fin 3) x).pow (G.reactant j 0)
+  have h1 : HasFDerivAt (fun y : Fin 3 → ℝ => y 1 ^ G.reactant j 1)
+      (((G.reactant j 1 : ℕ) • x 1 ^ (G.reactant j 1 - 1)) • coordProj 1) x :=
+    (hasFDerivAt_apply (1 : Fin 3) x).pow (G.reactant j 1)
+  have h2 : HasFDerivAt (fun y : Fin 3 → ℝ => y 2 ^ G.reactant j 2)
+      (((G.reactant j 2 : ℕ) • x 2 ^ (G.reactant j 2 - 1)) • coordProj 2) x :=
+    (hasFDerivAt_apply (2 : Fin 3) x).pow (G.reactant j 2)
+  have h012 := (h0.mul h1).mul h2
+  have hfun : monomial G j =
+      ((fun y : Fin 3 → ℝ => y 0 ^ G.reactant j 0) * fun y => y 1 ^ G.reactant j 1) *
+        fun y => y 2 ^ G.reactant j 2 := rfl
+  have hderiv :
+      (∑ k : Fin 3, dMonomial G j k x • coordProj k) =
+      ((fun y : Fin 3 → ℝ => y 0 ^ G.reactant j 0) * fun y : Fin 3 → ℝ => y 1 ^ G.reactant j 1) x •
+          ((G.reactant j 2 : ℕ) • x 2 ^ (G.reactant j 2 - 1)) • coordProj 2 +
+        x 2 ^ G.reactant j 2 •
+          (x 0 ^ G.reactant j 0 • ((G.reactant j 1 : ℕ) • x 1 ^ (G.reactant j 1 - 1)) • coordProj 1 +
+            x 1 ^ G.reactant j 1 • ((G.reactant j 0 : ℕ) • x 0 ^ (G.reactant j 0 - 1)) • coordProj 0) := by
+    ext v
+    simp [coordProj, Fin.sum_univ_three, dMonomial]
+    ring
+  rw [hfun, hderiv]
+  exact h012
+
+/-- The mass-action vector field `massActionRHS G κ` has Fréchet derivative equal to
+    `jacobianCLM G κ x` at every `x : Fin 3 → ℝ`. -/
+theorem hasFDerivAt_massActionRHS {m : ℕ} (G : ZeroOneQuadNetwork m) (κ : Fin m → ℝ)
+    (x : Fin 3 → ℝ) :
+    HasFDerivAt (massActionRHS G κ) (jacobianCLM G κ x) x := by
+  have hcoord : ∀ i : Fin 3,
+      HasFDerivAt (fun y : Fin 3 → ℝ => massActionRHS G κ y i)
+        (∑ k : Fin 3, jacobian G κ x i k • coordProj k) x := by
+    intro i
+    have hsum : HasFDerivAt
+        (fun y : Fin 3 → ℝ => ∑ j : Fin m, (stoichMatrix G i j * κ j) * monomial G j y)
+        (∑ j : Fin m, (stoichMatrix G i j * κ j) •
+          (∑ k : Fin 3, dMonomial G j k x • coordProj k)) x :=
+      HasFDerivAt.fun_sum fun j _ => (hasFDerivAt_monomial G j x).const_mul (stoichMatrix G i j * κ j)
+    have hfun : (fun y : Fin 3 → ℝ => massActionRHS G κ y i) =
+        fun y : Fin 3 → ℝ => ∑ j : Fin m, (stoichMatrix G i j * κ j) * monomial G j y := rfl
+    have hderiv :
+        (∑ k : Fin 3, jacobian G κ x i k • coordProj k) =
+        ∑ j : Fin m, (stoichMatrix G i j * κ j) •
+          (∑ k : Fin 3, dMonomial G j k x • coordProj k) := by
+      ext v
+      simp only [FunLike.coe_sum, FunLike.coe_smul, Finset.sum_apply, Pi.smul_apply,
+        coordProj, ContinuousLinearMap.proj_apply, smul_eq_mul, jacobian,
+        Finset.sum_mul, Finset.mul_sum, mul_assoc]
+      rw [Finset.sum_comm]
+    rw [hfun, hderiv]
+    exact hsum
+  exact hasFDerivAt_pi.mpr hcoord
+
+/-- Mathlib's `fderiv ℝ (massActionRHS G κ) x` equals `jacobianCLM G κ x`. -/
+theorem fderiv_massActionRHS {m : ℕ} (G : ZeroOneQuadNetwork m) (κ : Fin m → ℝ)
+    (x : Fin 3 → ℝ) :
+    fderiv ℝ (massActionRHS G κ) x = jacobianCLM G κ x :=
+  (hasFDerivAt_massActionRHS G κ x).fderiv
+
+/-- Evaluating Mathlib's Fréchet derivative on a tangent vector `v` gives `(jacobian G κ x).mulVec v`. -/
+theorem fderiv_massActionRHS_apply {m : ℕ} (G : ZeroOneQuadNetwork m) (κ : Fin m → ℝ)
+    (x v : Fin 3 → ℝ) :
+    fderiv ℝ (massActionRHS G κ) x v = (jacobian G κ x).mulVec v := by
+  rw [fderiv_massActionRHS]
+  ext i
+  simp [jacobianCLM, coordProj, Matrix.mulVec, dotProduct]
+
+/-- The matrix of Mathlib's Fréchet derivative `fderiv ℝ (massActionRHS G κ) x` coincides
+    identically with the explicit Jacobian matrix `jacobian G κ x`. -/
+theorem fderivMatrix_eq_jacobian {m : ℕ} (G : ZeroOneQuadNetwork m) (κ : Fin m → ℝ)
+    (x : Fin 3 → ℝ) :
+    fderivMatrix G κ x = jacobian G κ x := by
+  rw [fderivMatrix]
+  ext i k
+  change fderiv ℝ (massActionRHS G κ) x (Pi.single k 1) i = jacobian G κ x i k
+  rw [fderiv_massActionRHS_apply]
+  simp [Matrix.mulVec, dotProduct, Pi.single_apply]
 
 /-- A strictly positive steady state of the mass-action system. -/
 def IsPosSteadyState {m : ℕ} (G : ZeroOneQuadNetwork m) (κ : Fin m → ℝ) (x : Fin 3 → ℝ) : Prop :=
   (∀ i, 0 < x i) ∧ (∀ i, massActionRHS G κ x i = 0)
 
-/-- Nondegeneracy of a positive steady state (full-dimensional case: det Jac ≠ 0). -/
+/-- Nondegeneracy of a positive steady state: `det(fderiv ℝ (massActionRHS G κ) x) ≠ 0`. -/
 def IsNondegenerate {m : ℕ} (G : ZeroOneQuadNetwork m) (κ : Fin m → ℝ) (x : Fin 3 → ℝ) : Prop :=
-  (jacobian G κ x).det ≠ 0
+  (fderivMatrix G κ x).det ≠ 0
 
-/-- Exponential stability of a steady state: every complex eigenvalue of Jac_f has Re(μ) < 0. -/
+/-- Exponential stability of a steady state: every complex eigenvalue of the Mathlib Fréchet
+    derivative `fderiv ℝ (massActionRHS G κ) x` has `Re(μ) < 0`. -/
 def IsExpStable {m : ℕ} (G : ZeroOneQuadNetwork m) (κ : Fin m → ℝ) (x : Fin 3 → ℝ) : Prop :=
-  ∀ μ : ℂ, (μ • (1 : Matrix (Fin 3) (Fin 3) ℂ) - (jacobian G κ x).map Complex.ofReal).det = 0 →
+  ∀ μ : ℂ, (μ • (1 : Matrix (Fin 3) (Fin 3) ℂ) - (fderivMatrix G κ x).map Complex.ofReal).det = 0 →
     μ.re < 0
 
-/-- Instability of a steady state: there exists a complex eigenvalue with Re(μ) > 0. -/
+/-- Instability of a steady state: the Mathlib Fréchet derivative `fderiv ℝ (massActionRHS G κ) x`
+    admits a complex eigenvalue with `Re(μ) > 0`. -/
 def IsUnstable {m : ℕ} (G : ZeroOneQuadNetwork m) (κ : Fin m → ℝ) (x : Fin 3 → ℝ) : Prop :=
-  ∃ μ : ℂ, (μ • (1 : Matrix (Fin 3) (Fin 3) ℂ) - (jacobian G κ x).map Complex.ofReal).det = 0 ∧
+  ∃ μ : ℂ, (μ • (1 : Matrix (Fin 3) (Fin 3) ℂ) - (fderivMatrix G κ x).map Complex.ofReal).det = 0 ∧
     0 < μ.re
+
+lemma isNondegenerate_and_expStable_of_jacobian {m : ℕ} {G : ZeroOneQuadNetwork m}
+    {κ : Fin m → ℝ} {x : Fin 3 → ℝ}
+    (h : (jacobian G κ x).det ≠ 0 ∧
+      ∀ μ : ℂ, (μ • (1 : Matrix (Fin 3) (Fin 3) ℂ) - (jacobian G κ x).map Complex.ofReal).det = 0 →
+        μ.re < 0) :
+    IsNondegenerate G κ x ∧ IsExpStable G κ x := by
+  simpa [IsNondegenerate, IsExpStable, fderivMatrix_eq_jacobian] using h
+
+lemma isNondegenerate_and_unstable_of_jacobian {m : ℕ} {G : ZeroOneQuadNetwork m}
+    {κ : Fin m → ℝ} {x : Fin 3 → ℝ}
+    (h : (jacobian G κ x).det ≠ 0 ∧
+      ∃ μ : ℂ, (μ • (1 : Matrix (Fin 3) (Fin 3) ℂ) - (jacobian G κ x).map Complex.ofReal).det = 0 ∧
+        0 < μ.re) :
+    IsNondegenerate G κ x ∧ IsUnstable G κ x := by
+  simpa [IsNondegenerate, IsUnstable, fderivMatrix_eq_jacobian] using h
 
 /-! ### Characteristic polynomial and 3 × 3 Routh–Hurwitz stability criterion -/
 
@@ -262,5 +385,170 @@ theorem rank_eq_three_of_right_inv {m : ℕ} (A : Matrix (Fin 3) (Fin m) ℝ)
     change A.mulVec (B.mulVec v) = v
     rw [Matrix.mulVec_mulVec, hAB, Matrix.one_mulVec]
   rw [Matrix.rank, LinearMap.range_eq_top.mpr hsurj, finrank_top, Module.finrank_fin_fun]
+
+/-! ### Elementary polynomial root-exhaustion lemmas (cubic / quartic / quintic) -/
+
+/-- A degree-≤3 polynomial over ℝ vanishing at 4 pairwise-distinct points is identically zero. -/
+lemma cubic_four_roots_zero {d3 d2 d1 d0 r1 r2 r3 r4 : ℝ}
+    (h12 : r1 ≠ r2) (h13 : r1 ≠ r3) (h14 : r1 ≠ r4)
+    (h23 : r2 ≠ r3) (h24 : r2 ≠ r4) (h34 : r3 ≠ r4)
+    (hr1 : d3 * r1 ^ 3 + d2 * r1 ^ 2 + d1 * r1 + d0 = 0)
+    (hr2 : d3 * r2 ^ 3 + d2 * r2 ^ 2 + d1 * r2 + d0 = 0)
+    (hr3 : d3 * r3 ^ 3 + d2 * r3 ^ 2 + d1 * r3 + d0 = 0)
+    (hr4 : d3 * r4 ^ 3 + d2 * r4 ^ 2 + d1 * r4 + d0 = 0) :
+    d3 = 0 ∧ d2 = 0 ∧ d1 = 0 ∧ d0 = 0 := by
+  have hsub2 : d3 * (r2 ^ 2 + r2 * r1 + r1 ^ 2) + d2 * (r2 + r1) + d1 = 0 := by
+    have h : (r2 - r1) * (d3 * (r2 ^ 2 + r2 * r1 + r1 ^ 2) + d2 * (r2 + r1) + d1) = 0 := by
+      linear_combination hr2 - hr1
+    exact (mul_eq_zero.mp h).resolve_left (sub_ne_zero.mpr (Ne.symm h12))
+  have hsub3 : d3 * (r3 ^ 2 + r3 * r1 + r1 ^ 2) + d2 * (r3 + r1) + d1 = 0 := by
+    have h : (r3 - r1) * (d3 * (r3 ^ 2 + r3 * r1 + r1 ^ 2) + d2 * (r3 + r1) + d1) = 0 := by
+      linear_combination hr3 - hr1
+    exact (mul_eq_zero.mp h).resolve_left (sub_ne_zero.mpr (Ne.symm h13))
+  have hsub4 : d3 * (r4 ^ 2 + r4 * r1 + r1 ^ 2) + d2 * (r4 + r1) + d1 = 0 := by
+    have h : (r4 - r1) * (d3 * (r4 ^ 2 + r4 * r1 + r1 ^ 2) + d2 * (r4 + r1) + d1) = 0 := by
+      linear_combination hr4 - hr1
+    exact (mul_eq_zero.mp h).resolve_left (sub_ne_zero.mpr (Ne.symm h14))
+  have hsub32 : d3 * (r3 + r2 + r1) + d2 = 0 := by
+    have h : (r3 - r2) * (d3 * (r3 + r2 + r1) + d2) = 0 := by
+      linear_combination hsub3 - hsub2
+    exact (mul_eq_zero.mp h).resolve_left (sub_ne_zero.mpr (Ne.symm h23))
+  have hsub42 : d3 * (r4 + r2 + r1) + d2 = 0 := by
+    have h : (r4 - r2) * (d3 * (r4 + r2 + r1) + d2) = 0 := by
+      linear_combination hsub4 - hsub2
+    exact (mul_eq_zero.mp h).resolve_left (sub_ne_zero.mpr (Ne.symm h24))
+  have hd3 : d3 = 0 := by
+    have h : (r4 - r3) * d3 = 0 := by linear_combination hsub42 - hsub32
+    exact (mul_eq_zero.mp h).resolve_left (sub_ne_zero.mpr (Ne.symm h34))
+  have hd2 : d2 = 0 := by rw [hd3] at hsub32; linarith
+  have hd1 : d1 = 0 := by rw [hd3, hd2] at hsub2; linarith
+  have hd0 : d0 = 0 := by rw [hd3, hd2, hd1] at hr1; linarith
+  exact ⟨hd3, hd2, hd1, hd0⟩
+
+/-- A degree-≤4 polynomial over ℝ vanishing at 5 pairwise-distinct points is identically zero. -/
+lemma quartic_five_roots_zero {d4 d3 d2 d1 d0 r1 r2 r3 r4 r5 : ℝ}
+    (h12 : r1 ≠ r2) (h13 : r1 ≠ r3) (h14 : r1 ≠ r4) (h15 : r1 ≠ r5)
+    (h23 : r2 ≠ r3) (h24 : r2 ≠ r4) (h25 : r2 ≠ r5)
+    (h34 : r3 ≠ r4) (h35 : r3 ≠ r5) (h45 : r4 ≠ r5)
+    (hr1 : d4 * r1 ^ 4 + d3 * r1 ^ 3 + d2 * r1 ^ 2 + d1 * r1 + d0 = 0)
+    (hr2 : d4 * r2 ^ 4 + d3 * r2 ^ 3 + d2 * r2 ^ 2 + d1 * r2 + d0 = 0)
+    (hr3 : d4 * r3 ^ 4 + d3 * r3 ^ 3 + d2 * r3 ^ 2 + d1 * r3 + d0 = 0)
+    (hr4 : d4 * r4 ^ 4 + d3 * r4 ^ 3 + d2 * r4 ^ 2 + d1 * r4 + d0 = 0)
+    (hr5 : d4 * r5 ^ 4 + d3 * r5 ^ 3 + d2 * r5 ^ 2 + d1 * r5 + d0 = 0) :
+    d4 = 0 ∧ d3 = 0 ∧ d2 = 0 ∧ d1 = 0 ∧ d0 = 0 := by
+  have hred : ∀ r : ℝ, r ≠ r5 →
+      d4 * r ^ 4 + d3 * r ^ 3 + d2 * r ^ 2 + d1 * r + d0 = 0 →
+      d4 * r ^ 3 + (d4 * r5 + d3) * r ^ 2 + (d4 * r5 ^ 2 + d3 * r5 + d2) * r +
+        (d4 * r5 ^ 3 + d3 * r5 ^ 2 + d2 * r5 + d1) = 0 := by
+    intro r hne hr
+    have hfac : (r - r5) *
+        (d4 * r ^ 3 + (d4 * r5 + d3) * r ^ 2 + (d4 * r5 ^ 2 + d3 * r5 + d2) * r +
+          (d4 * r5 ^ 3 + d3 * r5 ^ 2 + d2 * r5 + d1)) = 0 := by
+      linear_combination hr - hr5
+    exact (mul_eq_zero.mp hfac).resolve_left (sub_ne_zero.mpr hne)
+  have ⟨hd4, hc2, hc1, hc0⟩ := cubic_four_roots_zero h12 h13 h14 h23 h24 h34
+    (hred r1 h15 hr1) (hred r2 h25 hr2) (hred r3 h35 hr3) (hred r4 h45 hr4)
+  have hd3 : d3 = 0 := by rw [hd4] at hc2; linarith
+  have hd2 : d2 = 0 := by rw [hd4, hd3] at hc1; linarith
+  have hd1 : d1 = 0 := by rw [hd4, hd3, hd2] at hc0; linarith
+  have hd0 : d0 = 0 := by rw [hd4, hd3, hd2, hd1] at hr5; linarith
+  exact ⟨hd4, hd3, hd2, hd1, hd0⟩
+
+/-- A quartic with nonzero leading coefficient and 4 distinct roots has no other real roots. -/
+lemma quartic_four_roots_exhaust {a4 a3 a2 a1 a0 r1 r2 r3 r4 y : ℝ}
+    (ha4 : a4 ≠ 0)
+    (h12 : r1 ≠ r2) (h13 : r1 ≠ r3) (h14 : r1 ≠ r4)
+    (h23 : r2 ≠ r3) (h24 : r2 ≠ r4) (h34 : r3 ≠ r4)
+    (hr1 : a4 * r1 ^ 4 + a3 * r1 ^ 3 + a2 * r1 ^ 2 + a1 * r1 + a0 = 0)
+    (hr2 : a4 * r2 ^ 4 + a3 * r2 ^ 3 + a2 * r2 ^ 2 + a1 * r2 + a0 = 0)
+    (hr3 : a4 * r3 ^ 4 + a3 * r3 ^ 3 + a2 * r3 ^ 2 + a1 * r3 + a0 = 0)
+    (hr4 : a4 * r4 ^ 4 + a3 * r4 ^ 3 + a2 * r4 ^ 2 + a1 * r4 + a0 = 0)
+    (hy : a4 * y ^ 4 + a3 * y ^ 3 + a2 * y ^ 2 + a1 * y + a0 = 0) :
+    y = r1 ∨ y = r2 ∨ y = r3 ∨ y = r4 := by
+  let d3 := a3 + a4 * (r1 + r2 + r3 + r4)
+  let d2 := a2 - a4 * (r1 * r2 + r1 * r3 + r1 * r4 + r2 * r3 + r2 * r4 + r3 * r4)
+  let d1 := a1 + a4 * (r1 * r2 * r3 + r1 * r2 * r4 + r1 * r3 * r4 + r2 * r3 * r4)
+  let d0 := a0 - a4 * (r1 * r2 * r3 * r4)
+  have hdiff : ∀ z : ℝ,
+      a4 * z ^ 4 + a3 * z ^ 3 + a2 * z ^ 2 + a1 * z + a0 -
+        a4 * (z - r1) * (z - r2) * (z - r3) * (z - r4) =
+      d3 * z ^ 3 + d2 * z ^ 2 + d1 * z + d0 := by
+    intro z; dsimp only [d3, d2, d1, d0]; ring
+  have hq : ∀ z : ℝ, a4 * z ^ 4 + a3 * z ^ 3 + a2 * z ^ 2 + a1 * z + a0 = 0 →
+      (z - r1) * (z - r2) * (z - r3) * (z - r4) = 0 →
+      d3 * z ^ 3 + d2 * z ^ 2 + d1 * z + d0 = 0 := by
+    intro z h1 h2; rw [← hdiff z, h1]; linear_combination -a4 * h2
+  have ⟨hd3, hd2, hd1, hd0⟩ := cubic_four_roots_zero h12 h13 h14 h23 h24 h34
+    (hq r1 hr1 (by ring)) (hq r2 hr2 (by ring)) (hq r3 hr3 (by ring)) (hq r4 hr4 (by ring))
+  have hfac : a4 * (y - r1) * (y - r2) * (y - r3) * (y - r4) = 0 := by
+    have h := hdiff y
+    rw [hy, hd3, hd2, hd1, hd0] at h
+    linarith
+  have hprod : (y - r1) * (y - r2) * (y - r3) * (y - r4) = 0 := by
+    have h : a4 * ((y - r1) * (y - r2) * (y - r3) * (y - r4)) = 0 := by linear_combination hfac
+    exact (mul_eq_zero.mp h).resolve_left ha4
+  rcases mul_eq_zero.mp hprod with h123 | h4
+  · rcases mul_eq_zero.mp h123 with h12' | h3
+    · rcases mul_eq_zero.mp h12' with h1 | h2
+      · exact Or.inl (sub_eq_zero.mp h1)
+      · exact Or.inr (Or.inl (sub_eq_zero.mp h2))
+    · exact Or.inr (Or.inr (Or.inl (sub_eq_zero.mp h3)))
+  · exact Or.inr (Or.inr (Or.inr (sub_eq_zero.mp h4)))
+
+/-- A quintic with nonzero leading coefficient and 5 distinct roots has no other real roots. -/
+lemma quintic_five_roots_exhaust {a5 a4 a3 a2 a1 a0 r1 r2 r3 r4 r5 y : ℝ}
+    (ha5 : a5 ≠ 0)
+    (h12 : r1 ≠ r2) (h13 : r1 ≠ r3) (h14 : r1 ≠ r4) (h15 : r1 ≠ r5)
+    (h23 : r2 ≠ r3) (h24 : r2 ≠ r4) (h25 : r2 ≠ r5)
+    (h34 : r3 ≠ r4) (h35 : r3 ≠ r5) (h45 : r4 ≠ r5)
+    (hr1 : a5 * r1 ^ 5 + a4 * r1 ^ 4 + a3 * r1 ^ 3 + a2 * r1 ^ 2 + a1 * r1 + a0 = 0)
+    (hr2 : a5 * r2 ^ 5 + a4 * r2 ^ 4 + a3 * r2 ^ 3 + a2 * r2 ^ 2 + a1 * r2 + a0 = 0)
+    (hr3 : a5 * r3 ^ 5 + a4 * r3 ^ 4 + a3 * r3 ^ 3 + a2 * r3 ^ 2 + a1 * r3 + a0 = 0)
+    (hr4 : a5 * r4 ^ 5 + a4 * r4 ^ 4 + a3 * r4 ^ 3 + a2 * r4 ^ 2 + a1 * r4 + a0 = 0)
+    (hr5 : a5 * r5 ^ 5 + a4 * r5 ^ 4 + a3 * r5 ^ 3 + a2 * r5 ^ 2 + a1 * r5 + a0 = 0)
+    (hy : a5 * y ^ 5 + a4 * y ^ 4 + a3 * y ^ 3 + a2 * y ^ 2 + a1 * y + a0 = 0) :
+    y = r1 ∨ y = r2 ∨ y = r3 ∨ y = r4 ∨ y = r5 := by
+  let e1 := r1 + r2 + r3 + r4 + r5
+  let e2 := r1 * r2 + r1 * r3 + r1 * r4 + r1 * r5 + r2 * r3 + r2 * r4 + r2 * r5 +
+    r3 * r4 + r3 * r5 + r4 * r5
+  let e3 := r1 * r2 * r3 + r1 * r2 * r4 + r1 * r2 * r5 + r1 * r3 * r4 + r1 * r3 * r5 +
+    r1 * r4 * r5 + r2 * r3 * r4 + r2 * r3 * r5 + r2 * r4 * r5 + r3 * r4 * r5
+  let e4 := r1 * r2 * r3 * r4 + r1 * r2 * r3 * r5 + r1 * r2 * r4 * r5 +
+    r1 * r3 * r4 * r5 + r2 * r3 * r4 * r5
+  let e5 := r1 * r2 * r3 * r4 * r5
+  let d4 := a4 + a5 * e1
+  let d3 := a3 - a5 * e2
+  let d2 := a2 + a5 * e3
+  let d1 := a1 - a5 * e4
+  let d0 := a0 + a5 * e5
+  have hdiff : ∀ z : ℝ,
+      a5 * z ^ 5 + a4 * z ^ 4 + a3 * z ^ 3 + a2 * z ^ 2 + a1 * z + a0 -
+        a5 * (z - r1) * (z - r2) * (z - r3) * (z - r4) * (z - r5) =
+      d4 * z ^ 4 + d3 * z ^ 3 + d2 * z ^ 2 + d1 * z + d0 := by
+    intro z; dsimp only [d4, d3, d2, d1, d0, e1, e2, e3, e4, e5]; ring
+  have hq : ∀ z : ℝ, a5 * z ^ 5 + a4 * z ^ 4 + a3 * z ^ 3 + a2 * z ^ 2 + a1 * z + a0 = 0 →
+      (z - r1) * (z - r2) * (z - r3) * (z - r4) * (z - r5) = 0 →
+      d4 * z ^ 4 + d3 * z ^ 3 + d2 * z ^ 2 + d1 * z + d0 = 0 := by
+    intro z h1 h2; rw [← hdiff z, h1]; linear_combination -a5 * h2
+  have ⟨hd4, hd3, hd2, hd1, hd0⟩ := quartic_five_roots_zero h12 h13 h14 h15 h23 h24 h25 h34 h35 h45
+    (hq r1 hr1 (by ring)) (hq r2 hr2 (by ring)) (hq r3 hr3 (by ring))
+    (hq r4 hr4 (by ring)) (hq r5 hr5 (by ring))
+  have hfac : a5 * (y - r1) * (y - r2) * (y - r3) * (y - r4) * (y - r5) = 0 := by
+    have h := hdiff y
+    rw [hy, hd4, hd3, hd2, hd1, hd0] at h
+    linarith
+  have hprod : (y - r1) * (y - r2) * (y - r3) * (y - r4) * (y - r5) = 0 := by
+    have h : a5 * ((y - r1) * (y - r2) * (y - r3) * (y - r4) * (y - r5)) = 0 := by
+      linear_combination hfac
+    exact (mul_eq_zero.mp h).resolve_left ha5
+  rcases mul_eq_zero.mp hprod with h1234 | h5
+  · rcases mul_eq_zero.mp h1234 with h123 | h4
+    · rcases mul_eq_zero.mp h123 with h12' | h3
+      · rcases mul_eq_zero.mp h12' with h1 | h2
+        · exact Or.inl (sub_eq_zero.mp h1)
+        · exact Or.inr (Or.inl (sub_eq_zero.mp h2))
+      · exact Or.inr (Or.inr (Or.inl (sub_eq_zero.mp h3)))
+    · exact Or.inr (Or.inr (Or.inr (Or.inl (sub_eq_zero.mp h4))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (sub_eq_zero.mp h5))))
 
 end CRNT

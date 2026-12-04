@@ -328,7 +328,7 @@ theorem exists_E1_stable :
   have hrh : 0 < rhA1 (jacobian net373 rates373 (state373 y)) * rhA2 (jacobian net373 rates373 (state373 y)) -
       rhA3 (jacobian net373 rates373 (state373 y)) :=
     QIv.pos_of_lo_pos hsound.2.2.2 (by norm_num [mkJacBox373, QIv.const, QIv.neg, QIv.add, QIv.sub, QIv.mul])
-  have ⟨hnd, hst⟩ := routh_hurwitz_stable _ ha1 ha3 hrh
+  have ⟨hnd, hst⟩ := isNondegenerate_and_expStable_of_jacobian (routh_hurwitz_stable _ ha1 ha3 hrh)
   exact ⟨y, hy, hss, hnd, hst⟩
 
 theorem exists_E2_unstable :
@@ -354,7 +354,7 @@ theorem exists_E2_unstable :
   have hsound := jacBox373_sound hx1 hy hx3
   have hdet : 0 < (jacobian net373 rates373 (state373 y)).det :=
     QIv.pos_of_lo_pos hsound.2.2.1 (by norm_num [mkJacBox373, QIv.const, QIv.neg, QIv.add, QIv.sub, QIv.mul])
-  have ⟨hnd, hun⟩ := unstable_of_det_pos _ hdet
+  have ⟨hnd, hun⟩ := isNondegenerate_and_unstable_of_jacobian (unstable_of_det_pos _ hdet)
   exact ⟨y, hy, hss, hnd, hun⟩
 
 theorem exists_E3_stable :
@@ -385,7 +385,7 @@ theorem exists_E3_stable :
   have hrh : 0 < rhA1 (jacobian net373 rates373 (state373 y)) * rhA2 (jacobian net373 rates373 (state373 y)) -
       rhA3 (jacobian net373 rates373 (state373 y)) :=
     QIv.pos_of_lo_pos hsound.2.2.2 (by norm_num [mkJacBox373, QIv.const, QIv.neg, QIv.add, QIv.sub, QIv.mul])
-  have ⟨hnd, hst⟩ := routh_hurwitz_stable _ ha1 ha3 hrh
+  have ⟨hnd, hst⟩ := isNondegenerate_and_expStable_of_jacobian (routh_hurwitz_stable _ ha1 ha3 hrh)
   exact ⟨y, hy, hss, hnd, hst⟩
 
 theorem exists_E4_unstable :
@@ -411,19 +411,71 @@ theorem exists_E4_unstable :
   have hsound := jacBox373_sound hx1 hy hx3
   have hdet : 0 < (jacobian net373 rates373 (state373 y)).det :=
     QIv.pos_of_lo_pos hsound.2.2.1 (by norm_num [mkJacBox373, QIv.const, QIv.neg, QIv.add, QIv.sub, QIv.mul])
-  have ⟨hnd, hun⟩ := unstable_of_det_pos _ hdet
+  have ⟨hnd, hun⟩ := isNondegenerate_and_unstable_of_jacobian (unstable_of_det_pos _ hdet)
   exact ⟨y, hy, hss, hnd, hun⟩
+
+/-- Converse elimination for `net373` at `rates373`: EVERY positive steady state `x` has
+    `den373 (x 1) ≠ 0`, `x = state373 (x 1)`, and `P373 (x 1) = 0`. -/
+lemma steady_state_elim_373 (x : Fin 3 → ℝ) (hss : IsPosSteadyState net373 rates373 x) :
+    den373 (x 1) ≠ 0 ∧ x = state373 (x 1) ∧ P373 (x 1) = 0 := by
+  have hx1 : 0 < x 1 := hss.1 1
+  have hf1 : 724 - 4959 * x 0 - 9 * x 0 * x 1 + 55 * x 1 * x 2 = 0 := by
+    have h := hss.2 0; rw [rhs373_0] at h; exact h
+  have hf2 : 724 + 4959 * x 0 - 41 * x 1 - 9 * x 0 * x 1 + 50 * x 0 * x 2 = 0 := by
+    have h := hss.2 1; rw [rhs373_1] at h; exact h
+  have hf3 : 724 + 4959 * x 0 + 41 * x 1 - 17147 * x 2 = 0 := by
+    have h := hss.2 2; rw [rhs373_2] at h; exact h
+  have hx0_mul : den373 (x 1) * x 0 = 12414428 + 39820 * x 1 + 2255 * x 1 ^ 2 := by
+    unfold den373
+    linear_combination -17147 * hf1 - 55 * x 1 * hf3
+  have hden_ne : den373 (x 1) ≠ 0 := by
+    intro hden0
+    have hrhs0 : 12414428 + 39820 * x 1 + 2255 * x 1 ^ 2 = 0 := by
+      rw [← hx0_mul, hden0]; ring
+    nlinarith [sq_nonneg (x 1)]
+  have hx0_eq : x 0 = x1_373 (x 1) := by
+    unfold x1_373
+    rw [eq_div_iff hden_ne]
+    linarith
+  have hx2_eq : x 2 = x3_373 (x 1) := by
+    unfold x3_373
+    rw [← hx0_eq, eq_div_iff (by norm_num : (17147 : ℝ) ≠ 0)]
+    linarith
+  have hx_eq : x = state373 (x 1) := by
+    funext i
+    fin_cases i
+    · exact hx0_eq
+    · rfl
+    · exact hx2_eq
+  have hP : P373 (x 1) = 0 := by
+    have h1sq : (den373 (x 1) * x 0) ^ 2 = (12414428 + 39820 * x 1 + 2255 * x 1 ^ 2) ^ 2 := by
+      rw [hx0_mul]
+    have h3 : 17147 * x 2 = 724 + 4959 * x 0 + 41 * x 1 := by linarith
+    have h154 : 154323 * P373 (x 1) = 0 := by
+      have hd : den373 (x 1) = 85031973 - 118422 * x 1 := rfl
+      unfold P373
+      linear_combination 17147 * den373 (x 1) ^ 2 * hf2 -
+        (4959 * 17147 - 9 * 17147 * x 1 + 50 * 724 + 50 * 41 * x 1) * den373 (x 1) * hx0_mul -
+        50 * x 0 * den373 (x 1) ^ 2 * h3 -
+        50 * 4959 * h1sq -
+        ((724 - 41 * x 1) * 17147 * (den373 (x 1) + (85031973 - 118422 * x 1)) +
+          (4959 * 17147 - 9 * 17147 * x 1 + 50 * 724 + 50 * 41 * x 1) *
+            (12414428 + 39820 * x 1 + 2255 * x 1 ^ 2)) * hd
+    linarith
+  exact ⟨hden_ne, hx_eq, hP⟩
 
 /-- MAIN THEOREM 2 (Breaking the (3, 6, 3) ceiling of 3 at m = 7):
     There exists a full-dimensional (3, 7, 3) quadratic zero-one reaction network (with all 7
     distinct quadratic reactant complexes) and strictly positive integer rate constants admitting
-    4 pairwise-distinct nondegenerate positive steady states (2 exponentially stable + 2 unstable). -/
+    **exact** 4 pairwise-distinct nondegenerate positive steady states (completeness proved in Lean;
+    2 exponentially stable + 2 unstable with respect to Mathlib's `fderiv`). -/
 theorem main_four_states_373 :
     (stoichMatrix net373).rank = 3 ∧
     (∀ j : Fin 7, 0 < rates373 j) ∧
     ∃ E : Fin 4 → (Fin 3 → ℝ),
       (∀ a b : Fin 4, a < b → E a 1 < E b 1) ∧
       (∀ i : Fin 4, IsPosSteadyState net373 rates373 (E i)) ∧
+      (∀ x : Fin 3 → ℝ, IsPosSteadyState net373 rates373 x → ∃ i : Fin 4, x = E i) ∧
       (∀ i : Fin 4, IsNondegenerate net373 rates373 (E i)) ∧
       IsExpStable net373 rates373 (E 0) ∧
       IsUnstable net373 rates373 (E 1) ∧
@@ -444,7 +496,7 @@ theorem main_four_states_373 :
     | 1 => state373 y2
     | 2 => state373 y3
     | 3 => state373 y4
-  refine ⟨stoichMatrix_net373_rank, rates373_pos, E, ?_, ?_, ?_, hst1, hun2, hst3, hun4⟩
+  refine ⟨stoichMatrix_net373_rank, rates373_pos, E, ?_, ?_, ?_, ?_, hst1, hun2, hst3, hun4⟩
   · intro a b hab
     fin_cases a <;> fin_cases b <;>
       first
@@ -456,6 +508,29 @@ theorem main_four_states_373 :
     · exact hss2
     · exact hss3
     · exact hss4
+  · intro x hssx
+    have ⟨_, hxeq, hPx⟩ := steady_state_elim_373 x hssx
+    have hP1 : P373 y1 = 0 := (steady_state_elim_373 (state373 y1) hss1).2.2
+    have hP2 : P373 y2 = 0 := (steady_state_elim_373 (state373 y2) hss2).2.2
+    have hP3 : P373 y3 = 0 := (steady_state_elim_373 (state373 y3) hss3).2.2
+    have hP4 : P373 y4 = 0 := (steady_state_elim_373 (state373 y4) hss4).2.2
+    have hmem := quartic_four_roots_exhaust
+      (a4 := 271664360) (a3 := -395347128651) (a2 := 194174263012093)
+      (a1 := -34542690037985153) (a0 := 1163792125097648488)
+      (r1 := y1) (r2 := y2) (r3 := y3) (r4 := y4) (y := x 1)
+      (by norm_num)
+      (ne_of_lt h12) (ne_of_lt (by linarith)) (ne_of_lt (by linarith))
+      (ne_of_lt h23) (ne_of_lt (by linarith)) (ne_of_lt h34)
+      (by unfold P373 at hP1; linarith)
+      (by unfold P373 at hP2; linarith)
+      (by unfold P373 at hP3; linarith)
+      (by unfold P373 at hP4; linarith)
+      (by unfold P373 at hPx; linarith)
+    rcases hmem with rfl | rfl | rfl | rfl
+    · exact ⟨0, hxeq⟩
+    · exact ⟨1, hxeq⟩
+    · exact ⟨2, hxeq⟩
+    · exact ⟨3, hxeq⟩
   · intro i
     fin_cases i
     · exact hnd1

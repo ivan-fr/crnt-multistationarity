@@ -11,8 +11,6 @@ Rigorous 250-decimal-place mpmath certification of:
 """
 from fractions import Fraction
 import math
-import numpy as np
-from scipy.optimize import minimize
 import sympy as sp
 import mpmath as mp
 
