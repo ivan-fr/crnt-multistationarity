@@ -21,9 +21,9 @@ This repository addresses the next two natural thresholds with small exact integ
      $$X_1+X_2 \xrightarrow{9} 0,\quad X_1+X_3 \xrightarrow{50} X_1+X_2+X_3,\quad X_2+X_3 \xrightarrow{55} X_1+X_2+X_3.$$
    - Admits **exact 4 nondegenerate positive steady states** (both existence and completeness proved in Lean 4): **2 exponentially stable** ($E_1, E_3$) and **2 unstable** ($E_2, E_4$) with respect to Mathlib's `fderiv`. Combined with Tang & Zhang's `(3, 6, 3)` ceiling of 3, $m = 7$ is **proved minimal** for 4 positive steady states.
 
-3. **BKK Mixed-Volume Barriers & Empirical Minimality Conjecture** (paper proof + computational scan):
+3. **BKK Mixed-Volume Barriers & Minimality Conjecture** (paper proof + open conjecture):
    - Proved on paper via exact Newton polytope volumes: omitting $0$ or any unimolecular reactant lowers the BKK bound from $5$ to $4$, while omitting any bimolecular reactant ($X_i + X_j$) lowers it to $3$ (a triangular prism of volume $1/2$). In particular, no `(3, 7, 3)` network with a repeated reactant complex can exceed 4 isolated complex steady states, and every `(3, m, 3)` network with $\ge 4$ steady states must include all 3 bimolecular reactants.
-   - Exhaustive 10-core Rust scan over all 96,004 canonical 7-distinct-reactant `(3, 7, 3)` networks (plus 300,000 general `(3, 7, 3)` networks) supports the conjecture that $m = 8$ is the minimum reaction count for 5 steady states and tristability in `(3, m, 3)` quadratic zero-one networks.
+   - Motivated by these proved barriers, the all-parameter obstruction for `net383Sub7`, and heuristic (non-exhaustive in rate constants) numerical exploration over the 96,004 canonical 7-distinct-reactant `(3, 7, 3)` topologies, we conjecture that $m = 8$ is the minimum reaction count for 5 steady states and tristability in `(3, m, 3)` quadratic zero-one networks. (Exploratory search heuristics are kept outside this public verification repository; none of the proved results depends on them.)
 
 ## Repository Layout
 

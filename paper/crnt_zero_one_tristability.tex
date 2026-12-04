@@ -87,10 +87,11 @@ radical-free rational univariate reductions:
     proving that deleting the repeated-reactant reaction in our $(3,8,3)$ network collapses
     its capacity to at most $3$ positive steady states for all positive rate constants
     (Proposition~\ref{prop:obstruction}).
-    Based on an exhaustive multi-core scan of all $96{,}004$ canonical $(3,7,3)$ networks
-    with seven distinct reactants, we conjecture that $m=8$ is the exact minimum reaction
-    count for five positive steady states and tristability in three-species quadratic
-    zero-one networks.
+    Motivated by Proposition~\ref{prop:bkk7}, Proposition~\ref{prop:obstruction}, and an
+    exploratory numerical parameter search across the $96{,}004$ canonical $(3,7,3)$
+    topologies with seven distinct reactants, we conjecture that $m=8$ is the exact
+    minimum reaction count for five positive steady states and tristability in
+    three-species quadratic zero-one networks.
 \end{enumerate}
 The Fr\'echet-derivative identification of the mass-action Jacobian with Mathlib's
 \texttt{fderiv}, the $3 \times 3$ Routh--Hurwitz and instability criteria
@@ -576,24 +577,25 @@ $E_4$ & $[559, 560]$                 & $(39.5385, 559.739, 12.8153)$ & $+8.655 \
 \end{tabular}
 \end{table}
 
-\section{Computational Survey of $(3,7,3)$ and Minimality Conjecture}
+\section{Exploratory Observations on $(3,7,3)$ and Minimality Conjecture}
 
 By Proposition~\ref{prop:bkk7}, any $(3,7,3)$ quadratic zero-one network admitting $5$
 positive steady states must employ all $7$ distinct reactant complexes in $\mathcal{M}$.
 There are $7^7 = 823{,}543$ such labeled networks; after filtering networks lacking both
 positive and negative stoichiometric entries for some species and quotienting by $S_3$
-species relabeling, exactly $96{,}004$ canonical networks remain ($87{,}077$ of which
+species relabeling, exactly $96{,}004$ canonical topologies remain ($87{,}077$ of which
 generically attain resultant degree at least $5$).
 
-We conducted a multi-threaded Rust search across all $96{,}004$ canonical
-$7$-distinct-reactant $(3,7,3)$ networks (as well as $300{,}000$ general $(3,7,3)$ and
-$300{,}000$ general $(3,8,3)$ networks), using a dynamic-programming alternating-sign
-margin objective on the positive isoline followed by multi-start Nelder--Mead
-optimization and strict bisection-plus-Jacobian verification. While $(3,8,3)$ readily
-yielded five distinct tristable $5$-state networks (every one of which uses all $7$
-distinct reactants plus one repeated reactant) and $(3,7,3)$ yielded $16$ distinct
-$4$-state networks (both with $7$ distinct reactants and with repeated reactants),
-\emph{zero} $(3,7,3)$ networks attained $5$ positive steady states. Together with
+As an informal heuristic experiment (whose exploratory search heuristics are kept outside
+the public verification repository and upon which none of the proved results in this paper
+depends), we ran numerical rate-constant sampling across the $96{,}004$ canonical
+$7$-distinct-reactant $(3,7,3)$ topologies as well as random samples of general $(3,7,3)$
+and $(3,8,3)$ networks. While the enumeration of the $96{,}004$ topologies is complete,
+the search over positive rate constants $\kappa \in \R_{>0}^7$ is strictly heuristic and
+non-exhaustive. In these exploratory runs, $(3,8,3)$ readily produced multiple tristable
+$5$-state witnesses (each using all $7$ distinct reactants plus one repeated reactant)
+and $(3,7,3)$ produced multiple $4$-state witnesses, whereas no $(3,7,3)$ witness with
+$5$ positive steady states was encountered. Together with the proved barriers in
 Proposition~\ref{prop:bkk7} and Proposition~\ref{prop:obstruction}, this motivates the
 following sharp minimality conjecture:
 
